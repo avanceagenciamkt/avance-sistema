@@ -13,4 +13,10 @@ Verificações: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`
 - Senha: `senha-de-teste-123`
 - Loja: Barbearia Teste (dono)
 
+Segunda conta, para testar Pedidos:
+
+- E-mail: `assados@teste.local`
+- Senha: `senha-de-teste-123`
+- Loja: Assados Teste (dono)
+
 Para começar do zero, apague a pasta `.data` e rode `npm run db:migrate` de novo.

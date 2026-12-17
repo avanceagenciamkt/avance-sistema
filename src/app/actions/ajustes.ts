@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/actor";
 import { createService, updateLoyaltySettings, updateService } from "@/server/catalog";
 import { db } from "@/server/db";
+import { saveProfessional } from "@/server/team";
 import { userMessage } from "@/server/errors";
 
 export type SettingsFormState = { error?: string; saved?: number; values?: FormValues } | undefined;
@@ -22,6 +23,21 @@ export async function saveServiceAction(_: SettingsFormState, form: FormData): P
   try {
     if (id) await updateService(db, actor, id, input);
     else await createService(db, actor, input);
+  } catch (err) {
+    return { error: userMessage(err), values: formValues(form) };
+  }
+  revalidatePath("/app", "layout");
+  return { saved: Date.now() };
+}
+
+export async function saveProfessionalAction(_: SettingsFormState, form: FormData): Promise<SettingsFormState> {
+  const { actor } = await requireActor("settings.edit");
+  const id = String(form.get("id") ?? "") || null;
+  try {
+    await saveProfessional(db, actor, id, {
+      name: String(form.get("name") ?? ""),
+      active: id ? form.get("active") === "on" : true,
+    });
   } catch (err) {
     return { error: userMessage(err), values: formValues(form) };
   }

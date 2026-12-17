@@ -22,6 +22,27 @@
       "when": 1797516413129,
       "tag": "0002_caixa",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797517142043,
+      "tag": "0003_agenda_pedidos",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797518165987,
+      "tag": "0004_itens_pedido_ordem",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797518512160,
+      "tag": "0005_itens_venda_ordem",
+      "breakpoints": true
     }
   ]
 }

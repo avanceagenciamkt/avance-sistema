@@ -5,13 +5,17 @@ import { requireStore } from "@/server/auth/session";
 import { listServices } from "@/server/catalog";
 import { db } from "@/server/db";
 import { Card, CardHeader, PageHeader } from "@/ui/surface";
-import { LoyaltyForm, ServiceRow } from "./forms";
+import { LoyaltyForm, ProfessionalRow, ServiceRow } from "./forms";
+import { listProfessionals } from "@/server/team";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
 export default async function SettingsPage() {
   const { store } = await requireStore("settings.edit");
-  const services = await listServices(db, store.id, { includeInactive: true });
+  const [services, team] = await Promise.all([
+    listServices(db, store.id, { includeInactive: true }),
+    listProfessionals(db, store.id, { includeInactive: true }),
+  ]);
   const agenda = SEGMENT_INFO[store.segment].flow === "agenda";
 
   return (
@@ -25,6 +29,29 @@ export default async function SettingsPage() {
           />
           <LoyaltyForm enabled={store.loyaltyEnabled} total={store.loyaltyTotal} reward={store.loyaltyReward} />
         </Card>
+
+        {agenda ? (
+          <Card>
+            <CardHeader
+              title="Profissionais"
+              description="Quem atende. Cada um vira uma coluna na Agenda. Não precisa ter login no sistema."
+            />
+            <div className="flex flex-col gap-3">
+              {team.map((p) => (
+                <ProfessionalRow key={p.id} initial={{ id: p.id, name: p.name, active: p.active }} />
+              ))}
+              {team.length === 0 ? (
+                <p className="text-sm text-text-2">
+                  Sem profissionais cadastrados, a Agenda funciona com uma coluna só.
+                </p>
+              ) : null}
+              <div className="mt-2 border-t border-border pt-4">
+                <p className="mb-3 text-sm font-medium">Adicionar profissional</p>
+                <ProfessionalRow />
+              </div>
+            </div>
+          </Card>
+        ) : null}
 
         <Card>
           <CardHeader

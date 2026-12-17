@@ -13,6 +13,8 @@ export const PERMISSIONS = {
   "customers.viewPhone": ["owner", "manager"],
   "rewards.redeem": ["owner", "manager"],
   "cash.operate": ["owner", "manager", "staff"],
+  "agenda.edit": ["owner", "manager", "staff"],
+  "orders.edit": ["owner", "manager", "staff"],
   "reports.view": ["owner", "manager"],
   "finance.view": ["owner"],
   "settings.edit": ["owner"],

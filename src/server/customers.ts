@@ -170,6 +170,7 @@ export async function customerHistory(db: Db, storeId: string, customerId: strin
             inArray(saleItems.saleId, salesRows.map((s) => s.id)),
           ),
         )
+        .orderBy(asc(saleItems.position))
     : [];
   const events = await db
     .select()

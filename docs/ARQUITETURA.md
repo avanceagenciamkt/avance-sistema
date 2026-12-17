@@ -41,7 +41,16 @@ Referências:
 - `sales` + `sale_items` — fonte única do faturamento: data, cliente, profissional, forma de pagamento, caixa.
 - `loyalty_events` — cada carimbo (+1), resgate (−total) e devolução por estorno (−1), ligado à venda e a quem fez. `customers.stamps` guarda o saldo atual, sempre alterado na mesma transação.
 - Regra do cartão fica na loja (`loyalty_enabled`, `loyalty_total`, `loyalty_reward`).
-- `appointments` / `orders` — agenda e pedidos; ao concluir, geram uma venda.
+- `professionals` — quem atende (sem login próprio). Cada um é uma coluna na Agenda; a venda guarda `professional_id`.
+- `appointments` — horário com cliente, serviço (nome e preço copiados no momento), profissional, início e fim.
+  Situações: agendado → confirmado → concluído, ou faltou / cancelado (esses dois liberam o horário).
+  Conflito: mesmo profissional com horários sobrepostos é recusado; a gravação trava a linha da loja para que
+  dois atendentes não marquem o mesmo horário ao mesmo tempo. Concluir gera a venda com a data e hora do
+  agendamento, o profissional e o carimbo, tudo na mesma transação; só vale para hoje ou dias anteriores.
+- `orders` + `order_items` — pedidos de retirada ou entrega, com data e hora. Preço dos itens vem do cadastro
+  (nunca do navegador); entrega exige endereço e pode ter taxa. Situações: recebido → em preparo → pronto →
+  entregue, ou cancelado. Entregar gera a venda com os itens e a taxa ("Taxa de entrega") como linhas.
+- `sale_items.position` / `order_items.position` guardam a ordem em que os itens foram lançados.
 - `cash_sessions` + `cash_movements` — caixa por turno: abertura, sangria, suprimento, fechamento.
   No máximo um turno aberto por loja. Cada venda guarda o turno aberto no momento (`sales.cash_session_id`).
   Esperado = troco inicial + vendas em dinheiro − estornos + suprimentos − sangrias; fica gravado no fechamento

@@ -2,7 +2,12 @@
 
 import { Check } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { saveLoyaltyAction, saveServiceAction, type SettingsFormState } from "@/app/actions/ajustes";
+import {
+  saveLoyaltyAction,
+  saveProfessionalAction,
+  saveServiceAction,
+  type SettingsFormState,
+} from "@/app/actions/ajustes";
 import { cn } from "@/lib/cn";
 import { Button } from "@/ui/button";
 import { CheckboxField, TextField } from "@/ui/field";
@@ -74,7 +79,45 @@ export function LoyaltyForm({ enabled, total, reward }: { enabled: boolean; tota
   );
 }
 
-type ServiceInitial = { id: string; name: string; price: string; durationMin: string; active: boolean };
+export function ProfessionalRow({ initial }: { initial?: { id: string; name: string; active: boolean } }) {
+  const [state, action, pending] = useActionState(saveProfessionalAction, undefined);
+  const saved = useSaved(state);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!initial && state?.saved) formRef.current?.reset();
+  }, [state, initial]);
+  return (
+    <form
+      ref={formRef}
+      action={action}
+      className={cn("grid items-end gap-3 sm:grid-cols-[1fr_auto]", initial && !initial.active && "opacity-60")}
+    >
+      {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
+      <TextField
+        label="Nome"
+        name="name"
+        required
+        maxLength={40}
+        autoComplete="off"
+        defaultValue={state?.values?.name ?? initial?.name}
+      />
+      <div className="flex h-11 items-center gap-3">
+        {initial ? <CheckboxField name="active" defaultChecked={initial.active} label="Ativo" /> : null}
+        <Button type="submit" variant={initial ? "secondary" : "primary"} disabled={pending}>
+          {pending ? "…" : initial ? "Salvar" : "Adicionar"}
+        </Button>
+        <Saved show={saved} />
+      </div>
+      {state?.error ? (
+        <div className="sm:col-span-full">
+          <Alert tone="danger">{state.error}</Alert>
+        </div>
+      ) : null}
+    </form>
+  );
+}
+
+type ServiceInitial ={ id: string; name: string; price: string; durationMin: string; active: boolean };
 
 export function ServiceRow({ initial, showDuration }: { initial?: ServiceInitial; showDuration: boolean }) {
   const [state, action, pending] = useActionState(saveServiceAction, undefined);

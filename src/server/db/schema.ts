@@ -190,6 +190,28 @@ export const services = pgTable(
 );
 
 /* ---------------------------------------------------------------------------
+ * Profissionais (quem atende). Não precisam ter login no sistema.
+ * ------------------------------------------------------------------------- */
+
+export const professionals = pgTable(
+  "professionals",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("professionals_store_idx").on(t.storeId, t.active, t.sortOrder)],
+);
+
+export type Professional = typeof professionals.$inferSelect;
+
+/* ---------------------------------------------------------------------------
  * Caixa por turno
  * ------------------------------------------------------------------------- */
 
@@ -267,6 +289,8 @@ export const sales = pgTable(
       .notNull()
       .references(() => stores.id, { onDelete: "cascade" }),
     customerId: text("customer_id").references(() => customers.id, { onDelete: "restrict" }),
+    /** Quem fez o atendimento (base para comissão). */
+    professionalId: text("professional_id").references(() => professionals.id, { onDelete: "set null" }),
     /** Turno de caixa aberto no momento da venda (vazio se o caixa estava fechado). */
     cashSessionId: text("cash_session_id").references(() => cashSessions.id, { onDelete: "set null" }),
     /** Quando a venda aconteceu (pode ser diferente de quando foi lançada). */
@@ -306,9 +330,111 @@ export const saleItems = pgTable(
     unitPriceCents: integer("unit_price_cents").notNull(),
     quantity: integer("quantity").notNull(),
     totalCents: integer("total_cents").notNull(),
+    /** Ordem em que os itens foram lançados. */
+    position: integer("position").notNull().default(0),
   },
   (t) => [index("sale_items_sale_idx").on(t.saleId)],
 );
+
+/* ---------------------------------------------------------------------------
+ * Agenda (barbearia, salão)
+ * ------------------------------------------------------------------------- */
+
+export const APPOINTMENT_STATUSES = ["scheduled", "confirmed", "done", "no_show", "canceled"] as const;
+export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
+
+export const appointments = pgTable(
+  "appointments",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "restrict" }),
+    professionalId: text("professional_id").references(() => professionals.id, { onDelete: "set null" }),
+    serviceId: text("service_id").references(() => services.id, { onDelete: "set null" }),
+    /** Nome e preço do serviço no momento do agendamento. */
+    serviceName: text("service_name").notNull(),
+    priceCents: integer("price_cents").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    status: text("status", { enum: APPOINTMENT_STATUSES }).notNull().default("scheduled"),
+    notes: text("notes"),
+    /** Venda gerada ao concluir. */
+    saleId: text("sale_id").references(() => sales.id, { onDelete: "set null" }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("appointments_store_starts_idx").on(t.storeId, t.startsAt),
+    index("appointments_customer_idx").on(t.customerId, t.startsAt),
+  ],
+);
+
+export type Appointment = typeof appointments.$inferSelect;
+
+/* ---------------------------------------------------------------------------
+ * Pedidos (assados, marmitas)
+ * ------------------------------------------------------------------------- */
+
+export const ORDER_STATUSES = ["received", "preparing", "ready", "done", "canceled"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "restrict" }),
+    fulfillment: text("fulfillment", { enum: ["pickup", "delivery"] }).notNull(),
+    address: text("address"),
+    deliveryFeeCents: integer("delivery_fee_cents").notNull().default(0),
+    /** Data e hora combinadas para retirada ou entrega. */
+    scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull(),
+    status: text("status", { enum: ORDER_STATUSES }).notNull().default("received"),
+    /** Itens + taxa de entrega. */
+    totalCents: integer("total_cents").notNull(),
+    notes: text("notes"),
+    saleId: text("sale_id").references(() => sales.id, { onDelete: "set null" }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("orders_store_scheduled_idx").on(t.storeId, t.scheduledFor),
+    index("orders_customer_idx").on(t.customerId),
+  ],
+);
+
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    serviceId: text("service_id").references(() => services.id, { onDelete: "set null" }),
+    description: text("description").notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+    quantity: integer("quantity").notNull(),
+    totalCents: integer("total_cents").notNull(),
+    /** Ordem em que os itens foram lançados (a cozinha lê nessa ordem). */
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [index("order_items_order_idx").on(t.orderId)],
+);
+
+export type Order = typeof orders.$inferSelect;
 
 /* ---------------------------------------------------------------------------
  * Fidelidade: cada carimbo, resgate e ajuste

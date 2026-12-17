@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getOpenSession } from "@/server/cash";
+import { listProfessionals } from "@/server/team";
 import { formatTime, localDay } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { PAYMENT_LABEL } from "@/lib/payments";
@@ -24,10 +25,11 @@ export default async function BalcaoPage({ searchParams }: PageProps<"/app">) {
   const preselect = typeof sp.cliente === "string" && can(role, "customers.view")
     ? await getCustomer(db, store.id, sp.cliente)
     : null;
-  const [services, today, cash] = await Promise.all([
+  const [services, today, cash, team] = await Promise.all([
     listServices(db, store.id),
     salesOfDay(db, store.id, localDay()),
     getOpenSession(db, store.id),
+    listProfessionals(db, store.id),
   ]);
   const canVoid = can(role, "sales.refund");
   const showTotals = can(role, "reports.view");
@@ -57,6 +59,7 @@ export default async function BalcaoPage({ searchParams }: PageProps<"/app">) {
       <Counter
         key={preselect?.id ?? "none"}
         services={services.map((s) => ({ id: s.id, name: s.name, priceCents: s.priceCents }))}
+        professionals={team.map((p) => ({ id: p.id, name: p.name }))}
         loyalty={{ enabled: store.loyaltyEnabled, total: store.loyaltyTotal, reward: store.loyaltyReward }}
         canRedeem={can(role, "rewards.redeem")}
         canCreateCustomer={can(role, "customers.edit")}

@@ -17,16 +17,19 @@ export function CustomerPicker({
   onChange,
   canCreate,
   loyaltyTotal,
+  emptyHint = "Sem cliente, a venda entra no faturamento, mas não dá carimbo.",
 }: {
   value: CustomerOption | null;
   onChange: (c: CustomerOption | null) => void;
   canCreate: boolean;
   loyaltyTotal: number | null;
+  emptyHint?: string;
 }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<CustomerOption[]>([]);
   const [searched, setSearched] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [draft, setDraft] = useState({ name: "", phone: "" });
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
   const listId = useId();
@@ -74,48 +77,66 @@ export function CustomerPicker({
     setSearched(false);
   }
 
-  function create(form: FormData) {
+  function create() {
     setError(undefined);
     start(async () => {
-      const r = await quickCreateCustomerAction({
-        name: String(form.get("name") ?? ""),
-        phone: String(form.get("phone") ?? ""),
-      });
+      const r = await quickCreateCustomerAction(draft);
       if (!r.ok) return setError(r.error);
       setCreating(false);
       pick(r.data);
     });
   }
 
-  if (creating) {
+  function startCreating() {
     const digits = /^[\d\s().+-]+$/.test(term);
+    setDraft({ name: digits ? "" : term, phone: digits ? term : "" });
+    setError(undefined);
+    setCreating(true);
+  }
+
+  if (creating) {
+    // Sem <form>: o seletor fica dentro de outros formulários (agendamento) e o React 19 não apaga o que foi digitado.
+    const onEnter = (e: React.KeyboardEvent) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        create();
+      }
+    };
     return (
-      <form action={create} className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="Nome" name="name" required autoFocus defaultValue={digits ? "" : term} autoComplete="off" />
+          <TextField
+            label="Nome"
+            required
+            autoFocus
+            autoComplete="off"
+            value={draft.name}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            onKeyDown={onEnter}
+          />
           <TextField
             label="Telefone (WhatsApp)"
-            name="phone"
             type="tel"
             inputMode="tel"
             autoComplete="off"
-            defaultValue={digits ? term : ""}
+            value={draft.phone}
+            onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
+            onKeyDown={onEnter}
             placeholder="(11) 98765-4321"
           />
         </div>
         <div className="flex gap-2">
-          <Button type="submit" size="sm" disabled={pending}>
+          <Button size="sm" onClick={create} disabled={pending}>
             {pending ? "Salvando…" : "Cadastrar e selecionar"}
           </Button>
           <Button size="sm" variant="secondary" onClick={() => setCreating(false)}>
             Cancelar
           </Button>
         </div>
-      </form>
+      </div>
     );
   }
-
   return (
     <div>
       <label htmlFor={`${listId}-q`} className="sr-only">
@@ -169,7 +190,7 @@ export function CustomerPicker({
             <li>
               <button
                 type="button"
-                onClick={() => setCreating(true)}
+                onClick={() => startCreating()}
                 className="flex w-full items-center gap-2 px-3 py-2.5 text-left font-medium text-accent hover:bg-surface-2"
               >
                 <UserPlus aria-hidden className="size-[18px]" />
@@ -180,11 +201,11 @@ export function CustomerPicker({
         </ul>
       ) : (
         <p className="mt-2 text-sm text-text-2">
-          Sem cliente, a venda entra no faturamento, mas não dá carimbo.
+          {emptyHint}
           {canCreate ? (
             <>
               {" "}
-              <button type="button" onClick={() => setCreating(true)} className="font-medium text-accent hover:underline">
+              <button type="button" onClick={() => startCreating()} className="font-medium text-accent hover:underline">
                 Cadastrar novo
               </button>
             </>
