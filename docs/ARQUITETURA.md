@@ -66,6 +66,13 @@ Referências:
   para quem aceitou receber mensagens.
 - `audit_log` — quem, o quê, quando, valores antes e depois.
 
+Importação do protótipo (`src/server/import.ts`, tela em Ajustes > Importar backup): lê o `.json` exportado pelo
+app antigo, mostra uma prévia com o que entra e o que fica de fora, e grava tudo numa transação. Só numa loja sem
+movimento, para não duplicar. Cada atendimento com valor do histórico vira uma venda (horários e pedidos entram sem
+gerar venda de novo); contas a pagar, pagamentos da equipe e insumos viram `expenses`; caixas fechados viram turnos.
+Fotos, logo, cores, PIN, contas a receber e salário fixo não são trazidos. Os clientes entram sem consentimento de
+mensagens (LGPD). O navegador tira as imagens do arquivo antes de enviar; o limite do envio é 8 MB.
+
 Todas as tabelas de loja têm `store_id`, `created_at`, `updated_at`.
 
 ## Estrutura de pastas

@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   // O sistema é todo atrás de login e lê o banco a cada pedido: renderização dinâmica,
   // sem Cache Components por enquanto (menos risco de mostrar dado de outra sessão).
   poweredByHeader: false,
+  experimental: {
+    // Importação do backup do app antigo: o arquivo (sem fotos) pode passar de 1 MB.
+    serverActions: { bodySizeLimit: "8mb" },
+  },
   // PGlite carrega WebAssembly e arquivos próprios: não deve ser empacotado.
   serverExternalPackages: ["@electric-sql/pglite"],
   turbopack: {

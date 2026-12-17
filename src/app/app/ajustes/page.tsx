@@ -4,6 +4,7 @@ import { SEGMENT_INFO } from "@/lib/segments";
 import { requireStore } from "@/server/auth/session";
 import { listServices } from "@/server/catalog";
 import { db } from "@/server/db";
+import { LinkButton } from "@/ui/button";
 import { Card, CardHeader, PageHeader } from "@/ui/surface";
 import { LoyaltyForm, ProfessionalRow, ServiceRow } from "./forms";
 import { listProfessionals } from "@/server/team";
@@ -77,6 +78,16 @@ export default async function SettingsPage() {
               <ServiceRow showDuration={agenda} />
             </div>
           </div>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="Dados do app antigo"
+            description="Traga clientes, carimbos, vendas, agenda, pedidos, despesas e caixas do app Cartão Fidelidade. Só funciona numa loja ainda sem movimento."
+          />
+          <LinkButton href="/app/ajustes/importar" variant="secondary">
+            Importar backup
+          </LinkButton>
         </Card>
       </div>
     </>

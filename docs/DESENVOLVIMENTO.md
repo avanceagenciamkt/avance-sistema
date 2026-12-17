@@ -19,4 +19,10 @@ Segunda conta, para testar Pedidos:
 - Senha: `senha-de-teste-123`
 - Loja: Assados Teste (dono)
 
+Terceira conta, criada para testar a importação do app antigo (Ajustes > Dados do app antigo):
+
+- E-mail: `importacao@teste.local`
+- Senha: `senha-de-teste-123`
+- Loja: Barbearia Importada (dono), já com um backup de exemplo importado
+
 Para começar do zero, apague a pasta `.data` e rode `npm run db:migrate` de novo.
