@@ -21,7 +21,7 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Ajustes" description={store.name} />
+      <PageHeader back={{ href: "/app/mais", label: "Mais", mobileOnly: true }} title="Ajustes" description={store.name} />
       <div className="flex flex-col gap-6">
         <Card>
           <CardHeader

@@ -35,7 +35,7 @@ export default async function CashPage({ searchParams }: PageProps<"/app/caixa">
     ]);
     return (
       <>
-        <PageHeader title="Caixa" description="Abertura, sangria, suprimento e fechamento por turno." />
+        <PageHeader back={{ href: "/app/mais", label: "Mais", mobileOnly: true }} title="Caixa" description="Abertura, sangria, suprimento e fechamento por turno." />
         {sp.fechado === "1" ? (
           <div className="mb-4">
             <Alert tone="success">Caixa fechado. A conferência fica disponível para o dono.</Alert>
@@ -66,6 +66,7 @@ export default async function CashPage({ searchParams }: PageProps<"/app/caixa">
   return (
     <>
       <PageHeader
+        back={{ href: "/app/mais", label: "Mais", mobileOnly: true }}
         title="Caixa aberto"
         description={`Desde ${formatDateTime(open.openedAt)} · aberto por ${names.get(open.openedBy ?? "") ?? "—"}`}
         action={<CashActions />}

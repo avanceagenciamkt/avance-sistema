@@ -36,7 +36,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app/pa
 
   return (
     <>
-      <PageHeader title="Painel" description={store.name} />
+      <PageHeader back={{ href: "/app/mais", label: "Mais", mobileOnly: true }} title="Painel" description={store.name} />
       <div className="mb-6">
         <MonthNav basePath="/app/painel" month={month} />
       </div>
@@ -116,7 +116,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app/pa
         ) : null}
       </div>
 
-      <h2 className="mb-3 text-lg font-semibold">Clientes para chamar</h2>
+      <h2 id="clientes" className="mb-3 scroll-mt-20 text-lg font-semibold">Clientes para chamar</h2>
       <div className="grid gap-6 lg:grid-cols-3">
         <PeopleCard
           icon={<Gift aria-hidden className="size-4" />}

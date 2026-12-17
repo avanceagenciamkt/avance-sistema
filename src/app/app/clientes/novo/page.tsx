@@ -9,7 +9,7 @@ export default async function NewCustomerPage() {
   await requireStore("customers.edit");
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Novo cliente" />
+      <PageHeader back={{ href: "/app/clientes", label: "Clientes" }} title="Novo cliente" />
       <Card>
         <CustomerForm cancelHref="/app/clientes" />
       </Card>

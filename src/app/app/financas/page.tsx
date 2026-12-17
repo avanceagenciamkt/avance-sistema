@@ -31,7 +31,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/app/fina
 
   return (
     <>
-      <PageHeader title="Finanças" description={store.name} action={<NewExpenseButton defaultDue={defaultDue} />} />
+      <PageHeader back={{ href: "/app/mais", label: "Mais", mobileOnly: true }} title="Finanças" description={store.name} action={<NewExpenseButton defaultDue={defaultDue} />} />
       <div className="mb-6">
         <MonthNav basePath="/app/financas" month={month} />
       </div>

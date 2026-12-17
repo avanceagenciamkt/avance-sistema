@@ -21,7 +21,7 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/app/ped
 
   return (
     <>
-      <PageHeader title="Novo pedido" description="Encomenda para retirada ou entrega. O valor é recebido na entrega." />
+      <PageHeader back={{ href: "/app/pedidos", label: "Pedidos" }} title="Novo pedido" description="Encomenda para retirada ou entrega. O valor é recebido na entrega." />
       <OrderForm
         today={today}
         initialDay={day}

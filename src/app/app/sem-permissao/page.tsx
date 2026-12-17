@@ -12,7 +12,7 @@ export default function NoPermissionPage() {
         Peça ao dono da loja para liberar, se precisar.
         <div className="mt-4">
           <LinkButton href="/app" variant="secondary">
-            Voltar ao Balcão
+            Voltar ao início
           </LinkButton>
         </div>
       </EmptyState>

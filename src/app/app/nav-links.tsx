@@ -4,6 +4,7 @@ import {
   BarChart3,
   CalendarDays,
   Ellipsis,
+  House,
   Landmark,
   Receipt,
   Settings2,
@@ -15,9 +16,10 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
-import type { NavIcon, NavItem } from "./nav";
+import { NAV_GROUPS, type NavIcon, type NavItem } from "./nav";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
+  inicio: House,
   balcao: Receipt,
   agenda: CalendarDays,
   pedidos: ShoppingBag,
@@ -33,8 +35,24 @@ function isActive(pathname: string, href: string) {
   return href === "/app" ? pathname === "/app" : pathname === href || pathname.startsWith(href + "/");
 }
 
-/** Menu lateral (computador e tablet). */
+/** Menu lateral (computador e tablet), em blocos: Operação e Gestão. */
 export function SideNav({ items }: { items: NavItem[] }) {
+  const groups = (Object.keys(NAV_GROUPS) as NavItem["group"][])
+    .map((g) => ({ key: g, label: NAV_GROUPS[g], items: items.filter((i) => i.group === g) }))
+    .filter((g) => g.items.length);
+  return (
+    <div className="flex flex-col gap-5">
+      {groups.map((g) => (
+        <div key={g.key}>
+          <p className="mb-1 px-3 text-xs font-medium uppercase tracking-wide text-text-3">{g.label}</p>
+          <SideNavList items={g.items} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SideNavList({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
   return (
     <ul className="flex flex-col gap-0.5">
@@ -65,7 +83,7 @@ export function SideNav({ items }: { items: NavItem[] }) {
 export function BottomNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
   const primary = items.filter((i) => i.primary).slice(0, 4);
-  const all: NavItem[] = [...primary, { href: "/app/mais", label: "Mais", icon: "mais" }];
+  const all: NavItem[] = [...primary, { href: "/app/mais", label: "Mais", icon: "mais", group: "operacao" }];
   const moreActive = !primary.some((i) => isActive(pathname, i.href));
   return (
     <ul className="grid" style={{ gridTemplateColumns: `repeat(${all.length}, minmax(0, 1fr))` }}>

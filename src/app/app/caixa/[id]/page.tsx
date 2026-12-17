@@ -1,4 +1,3 @@
-import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { formatDate, formatDateTime, formatTime } from "@/lib/dates";
@@ -8,7 +7,6 @@ import { requireStore } from "@/server/auth/session";
 import { computeTotals, getSession, sessionMovements, sessionSales, userNames } from "@/server/cash";
 import { db } from "@/server/db";
 import { PAYMENT_METHODS } from "@/server/db/schema";
-import { LinkButton } from "@/ui/button";
 import { Alert, Badge, Card, CardHeader, PageHeader } from "@/ui/surface";
 import { DifferenceBadge } from "../difference";
 
@@ -42,13 +40,8 @@ export default async function CashSessionPage({ params }: PageProps<"/app/caixa/
 
   return (
     <>
-      <div className="mb-4">
-        <LinkButton href="/app/caixa" variant="ghost" size="sm">
-          <ArrowLeft aria-hidden className="size-4" />
-          Caixa
-        </LinkButton>
-      </div>
       <PageHeader
+        back={{ href: "/app/caixa", label: "Caixa" }}
         title={`Caixa de ${formatDate(s.openedAt)}`}
         description={`Aberto ${formatDateTime(s.openedAt)} por ${names.get(s.openedBy ?? "") ?? "—"}${
           s.closedAt ? ` · fechado ${formatDateTime(s.closedAt)} por ${names.get(s.closedBy ?? "") ?? "—"}` : " · ainda aberto"

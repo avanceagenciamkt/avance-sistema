@@ -9,7 +9,7 @@ export default async function ImportarPage() {
   const { store } = await requireStore("settings.edit");
   return (
     <>
-      <PageHeader title="Importar dados" description={store.name} />
+      <PageHeader back={{ href: "/app/ajustes", label: "Ajustes" }} title="Importar dados" description={store.name} />
       <Card className="max-w-2xl">
         <CardHeader
           title="Trazer os dados do app antigo"

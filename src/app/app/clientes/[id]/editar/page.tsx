@@ -20,7 +20,7 @@ export default async function EditCustomerPage({ params }: PageProps<"/app/clien
 
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Editar cliente" description={c.name} />
+      <PageHeader back={{ href: `/app/clientes/${c.id}`, label: "Ficha do cliente" }} title="Editar cliente" description={c.name} />
       <Card>
         {canPhone ? (
           <CustomerForm cancelHref={`/app/clientes/${c.id}`} initial={c} />

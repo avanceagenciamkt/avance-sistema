@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronLeft, Info, XCircle } from "lucide-react";
+import Link from "next/link";
 import { cn } from "@/lib/cn";
 
 /** `flush`: sem margem interna, para listas que vão de borda a borda. */
@@ -36,15 +37,44 @@ export function CardHeader({
   );
 }
 
+/**
+ * Link de volta acima do título.
+ * `mobileOnly`: só no celular, para páginas que lá ficam dentro de "Mais"
+ * (no computador elas já estão no menu lateral).
+ */
+export type BackLink = { href: string; label: string; mobileOnly?: boolean };
+
 export function PageHeader({
   title,
   description,
   action,
+  back,
 }: {
   title: string;
   description?: ReactNode;
   action?: ReactNode;
+  back?: BackLink;
 }) {
+  return (
+    <>
+      {back ? (
+        <Link
+          href={back.href}
+          className={cn(
+            "-ml-2 mb-3 inline-flex h-9 items-center gap-1 rounded-md pl-1 pr-3 text-[15px] font-medium text-text-2 hover:bg-surface-2 hover:text-text",
+            back.mobileOnly && "md:hidden",
+          )}
+        >
+          <ChevronLeft aria-hidden className="size-5" />
+          {back.label}
+        </Link>
+      ) : null}
+      <PageTitle title={title} description={description} action={action} />
+    </>
+  );
+}
+
+function PageTitle({ title, description, action }: { title: string; description?: ReactNode; action?: ReactNode }) {
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>

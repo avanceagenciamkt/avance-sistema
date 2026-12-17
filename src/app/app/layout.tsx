@@ -9,6 +9,10 @@ import { AvanceSignature } from "@/ui/brand";
 import { navItems } from "./nav";
 import { BottomNav, SideNav } from "./nav-links";
 
+/**
+ * A partir de 768 px (tablet e computador): menu fixo na lateral esquerda.
+ * Abaixo disso (celular): barra de atalhos embaixo, com o resto em "Mais".
+ */
 export default async function AppLayout({ children }: LayoutProps<"/app">) {
   const { user, store, role } = await requireStore();
   const items = navItems(SEGMENT_INFO[store.segment].flow).filter(
@@ -17,13 +21,20 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
 
   return (
     <div className="min-h-dvh" style={accentVars(store.accentColor) as CSSProperties}>
-      {/* Menu lateral: a partir de 1024 px */}
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-border bg-surface lg:flex">
-        <div className="border-b border-border px-5 py-4">
-          <p className="truncate font-semibold text-text">{store.name}</p>
-          <p className="text-sm text-text-2">{SEGMENT_INFO[store.segment].label}</p>
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-border bg-surface md:flex">
+        <div className="flex items-center gap-3 border-b border-border px-4 py-4">
+          <span
+            aria-hidden
+            className="grid size-9 shrink-0 place-items-center rounded-md bg-accent text-[15px] font-semibold text-on-accent"
+          >
+            {store.name.trim().charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-semibold leading-tight text-text">{store.name}</p>
+            <p className="truncate text-sm text-text-2">{SEGMENT_INFO[store.segment].label}</p>
+          </div>
         </div>
-        <nav aria-label="Principal" className="flex-1 overflow-y-auto p-3">
+        <nav aria-label="Principal" className="flex-1 overflow-y-auto px-3 py-4">
           <SideNav items={items} />
         </nav>
         <div className="border-t border-border p-3">
@@ -44,11 +55,11 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
       </aside>
 
       {/* Topo no celular */}
-      <header className="sticky top-0 z-20 flex h-14 items-center border-b border-border bg-surface/95 px-4 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-20 flex h-14 items-center border-b border-border bg-surface/95 px-4 backdrop-blur md:hidden">
         <p className="truncate font-semibold">{store.name}</p>
       </header>
 
-      <main className="px-4 pb-28 pt-6 sm:px-6 lg:ml-60 lg:px-10 lg:pb-12 lg:pt-10">
+      <main className="px-4 pb-28 pt-6 sm:px-6 md:ml-60 md:pb-10 md:pt-8 lg:px-10 lg:pt-10">
         <div className="mx-auto w-full max-w-5xl">{children}</div>
         <footer className="mx-auto mt-12 flex w-full max-w-5xl justify-center border-t border-border pt-6">
           <AvanceSignature />
@@ -58,7 +69,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
       {/* Barra inferior no celular */}
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <BottomNav items={items} />
       </nav>

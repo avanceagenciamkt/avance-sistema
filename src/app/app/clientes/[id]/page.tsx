@@ -33,13 +33,14 @@ export default async function CustomerPage({ params }: PageProps<"/app/clientes/
   return (
     <>
       <PageHeader
+        back={{ href: "/app/clientes", label: "Clientes" }}
         title={c.name}
         description={[phoneFor(role, c.phone), c.birthday ? `Aniversário ${formatDate(c.birthday).slice(0, 5)}` : null]
           .filter(Boolean)
           .join(" · ") || "Sem telefone"}
         action={
           <div className="flex flex-wrap gap-2">
-            <LinkButton href={`/app?cliente=${c.id}`}>
+            <LinkButton href={`/app/balcao?cliente=${c.id}`}>
               <Receipt aria-hidden className="size-[18px]" />
               Atender no balcão
             </LinkButton>
