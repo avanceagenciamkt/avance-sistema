@@ -1,0 +1,45 @@
+# Backup diário do banco de produção (Neon), criptografado e guardado por 30 dias no GitHub.
+# Configuração e restauração: docs/PUBLICACAO.md, seção "Backup".
+name: Backup do banco
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # todo dia às 03:00 de Brasília
+  workflow_dispatch: # permite rodar na hora, pelo botão "Run workflow"
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Instalar o cliente do Postgres
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -yq postgresql-client-18
+
+      - name: Exportar e criptografar
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          test -n "$DATABASE_URL" || { echo "Falta o segredo BACKUP_DATABASE_URL"; exit 1; }
+          test -n "$PASSPHRASE" || { echo "Falta o segredo BACKUP_PASSPHRASE"; exit 1; }
+          name="avance-$(date -u +%Y-%m-%d)"
+          /usr/lib/postgresql/18/bin/pg_dump "$DATABASE_URL" --format=custom --no-owner --no-privileges --file "$name.dump"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASSPHRASE" --symmetric --cipher-algo AES256 --output "$name.dump.gpg" "$name.dump"
+          rm "$name.dump"
+          echo "NAME=$name" >> "$GITHUB_ENV"
+          ls -lh "$name.dump.gpg"
+
+      - name: Guardar o arquivo
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}.dump.gpg
+          retention-days: 30
+          if-no-files-found: error

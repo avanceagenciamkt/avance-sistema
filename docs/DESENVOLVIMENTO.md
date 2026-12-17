@@ -26,3 +26,5 @@ Terceira conta, criada para testar a importação do app antigo (Ajustes > Dados
 - Loja: Barbearia Importada (dono), já com um backup de exemplo importado
 
 Para começar do zero, apague a pasta `.data` e rode `npm run db:migrate` de novo.
+
+Para colocar o sistema no ar, siga [PUBLICACAO.md](PUBLICACAO.md).

@@ -11,7 +11,8 @@ import { drizzle as drizzlePostgres } from "drizzle-orm/postgres-js";
 import { migrate as migratePostgres } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-const url = process.env.DATABASE_URL;
+// Migrações precisam de conexão direta (sem pooler). No Neon: DATABASE_URL_UNPOOLED.
+const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 const migrationsFolder = "./drizzle";
 
 async function main() {
@@ -20,6 +21,9 @@ async function main() {
     await migratePostgres(drizzlePostgres(client), { migrationsFolder });
     await client.end();
   } else {
+    if (process.env.NETLIFY || process.env.CI) {
+      throw new Error("DATABASE_URL não configurada no servidor de publicação.");
+    }
     const dir = url ?? "./.data/pglite";
     mkdirSync(dirname(dir), { recursive: true });
     const pg = new PGlite(dir);

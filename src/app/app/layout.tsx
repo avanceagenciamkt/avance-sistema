@@ -5,7 +5,7 @@ import { accentVars } from "@/lib/color";
 import { SEGMENT_INFO } from "@/lib/segments";
 import { can, ROLE_LABEL } from "@/server/auth/permissions";
 import { requireStore } from "@/server/auth/session";
-import { Brand } from "@/ui/brand";
+import { AvanceSignature } from "@/ui/brand";
 import { navItems } from "./nav";
 import { BottomNav, SideNav } from "./nav-links";
 
@@ -40,9 +40,6 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
               Sair
             </button>
           </form>
-          <div className="px-3 pt-3">
-            <Brand className="text-sm [&>span:first-child]:size-5 [&>span:first-child]:text-[10px]" />
-          </div>
         </div>
       </aside>
 
@@ -53,6 +50,9 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
 
       <main className="px-4 pb-28 pt-6 sm:px-6 lg:ml-60 lg:px-10 lg:pb-12 lg:pt-10">
         <div className="mx-auto w-full max-w-5xl">{children}</div>
+        <footer className="mx-auto mt-12 flex w-full max-w-5xl justify-center border-t border-border pt-6">
+          <AvanceSignature />
+        </footer>
       </main>
 
       {/* Barra inferior no celular */}

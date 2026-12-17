@@ -50,6 +50,13 @@
       "when": 1797519638203,
       "tag": "0006_financas",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797524120830,
+      "tag": "0007_limite_login",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,16 @@
+# Publicação na Netlify. Guia completo: docs/PUBLICACAO.md
+
+[build]
+  # Aplica as migrações do banco antes de gerar o site. Se a migração falhar, a versão nova não entra no ar.
+  command = "npm run db:migrate && npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# Prévias e ramos de teste usariam o banco de produção: ficam desligados de propósito.
+[context.deploy-preview]
+  command = "echo 'Prévias desligadas: usariam o banco de produção.' && exit 1"
+
+[context.branch-deploy]
+  command = "echo 'Ramos de teste desligados: usariam o banco de produção.' && exit 1"
