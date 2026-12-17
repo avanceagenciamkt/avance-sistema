@@ -1,5 +1,7 @@
 "use server";
 
+import { formValues, type FormValues } from "@/lib/form";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireActor } from "@/server/auth/actor";
@@ -7,7 +9,7 @@ import { createCustomer, deleteCustomer, updateCustomer } from "@/server/custome
 import { db } from "@/server/db";
 import { userMessage } from "@/server/errors";
 
-export type CustomerFormState = { error?: string } | undefined;
+export type CustomerFormState = { error?: string; values?: FormValues } | undefined;
 
 function readForm(form: FormData) {
   return {
@@ -28,7 +30,7 @@ export async function saveCustomerAction(_: CustomerFormState, form: FormData): 
       ? (await updateCustomer(db, actor, id, readForm(form))).id
       : (await createCustomer(db, actor, readForm(form))).id;
   } catch (err) {
-    return { error: userMessage(err) };
+    return { error: userMessage(err), values: formValues(form) };
   }
   revalidatePath("/app", "layout");
   redirect(`/app/clientes/${savedId}`);

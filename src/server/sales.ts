@@ -5,6 +5,7 @@ import { dayRange } from "@/lib/dates";
 import { audit } from "@/server/audit";
 import type { Db } from "@/server/db/client";
 import {
+  cashSessions,
   customers,
   loyaltyEvents,
   PAYMENT_METHODS,
@@ -87,10 +88,17 @@ export async function registerSale(db: Db, actor: Actor, input: SaleInput): Prom
       if (!c) throw new RuleError("Cliente não encontrado.");
     }
 
+    const [openCash] = await tx
+      .select({ id: cashSessions.id })
+      .from(cashSessions)
+      .where(and(eq(cashSessions.storeId, actor.storeId), eq(cashSessions.status, "open")))
+      .limit(1);
+
     const [sale] = await tx
       .insert(sales)
       .values({
         storeId: actor.storeId,
+        cashSessionId: openCash?.id ?? null,
         customerId: data.customerId,
         paymentMethod: data.paymentMethod,
         totalCents,

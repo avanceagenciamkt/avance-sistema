@@ -190,6 +190,69 @@ export const services = pgTable(
 );
 
 /* ---------------------------------------------------------------------------
+ * Caixa por turno
+ * ------------------------------------------------------------------------- */
+
+export const cashSessions = pgTable(
+  "cash_sessions",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    status: text("status", { enum: ["open", "closed"] })
+      .notNull()
+      .default("open"),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+    openedBy: text("opened_by").references(() => user.id, { onDelete: "set null" }),
+    /** Troco que ficou na gaveta ao abrir. */
+    openingCents: integer("opening_cents").notNull(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    closedBy: text("closed_by").references(() => user.id, { onDelete: "set null" }),
+    /** Dinheiro contado na gaveta ao fechar. */
+    countedCents: integer("counted_cents"),
+    /** Dinheiro que deveria haver, calculado no fechamento (fica gravado). */
+    expectedCents: integer("expected_cents"),
+    differenceCents: integer("difference_cents"),
+    closingNotes: text("closing_notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("cash_sessions_store_opened_idx").on(t.storeId, t.openedAt),
+    // No máximo um caixa aberto por loja.
+    uniqueIndex("cash_sessions_one_open_uq")
+      .on(t.storeId)
+      .where(sql`${t.status} = 'open'`),
+  ],
+);
+
+export const CASH_MOVEMENT_TYPES = ["suprimento", "sangria"] as const;
+export type CashMovementType = (typeof CASH_MOVEMENT_TYPES)[number];
+
+export const cashMovements = pgTable(
+  "cash_movements",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => cashSessions.id, { onDelete: "cascade" }),
+    type: text("type", { enum: CASH_MOVEMENT_TYPES }).notNull(),
+    /** Sempre positivo; o tipo diz se entra ou sai. */
+    amountCents: integer("amount_cents").notNull(),
+    reason: text("reason").notNull(),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("cash_movements_session_idx").on(t.sessionId, t.createdAt)],
+);
+
+export type CashSession = typeof cashSessions.$inferSelect;
+
+/* ---------------------------------------------------------------------------
  * Vendas: fonte única do faturamento
  * ------------------------------------------------------------------------- */
 
@@ -204,6 +267,8 @@ export const sales = pgTable(
       .notNull()
       .references(() => stores.id, { onDelete: "cascade" }),
     customerId: text("customer_id").references(() => customers.id, { onDelete: "restrict" }),
+    /** Turno de caixa aberto no momento da venda (vazio se o caixa estava fechado). */
+    cashSessionId: text("cash_session_id").references(() => cashSessions.id, { onDelete: "set null" }),
     /** Quando a venda aconteceu (pode ser diferente de quando foi lançada). */
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
     paymentMethod: text("payment_method", { enum: PAYMENT_METHODS }).notNull(),
@@ -221,6 +286,7 @@ export const sales = pgTable(
   (t) => [
     index("sales_store_occurred_idx").on(t.storeId, t.occurredAt),
     index("sales_customer_idx").on(t.customerId, t.occurredAt),
+    index("sales_cash_session_idx").on(t.cashSessionId),
   ],
 );
 

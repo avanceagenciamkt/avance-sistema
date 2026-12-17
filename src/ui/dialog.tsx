@@ -22,7 +22,11 @@ export function Dialog({
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // Leva o cursor ao primeiro campo do formulário (o autoFocus do React roda antes do showModal).
+      d.querySelector<HTMLElement>("input:not([type=hidden]), textarea, select")?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
 

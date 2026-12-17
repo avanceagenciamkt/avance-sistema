@@ -37,10 +37,29 @@ export function LoyaltyForm({ enabled, total, reward }: { enabled: boolean; tota
   return (
     <form action={action} className="flex flex-col gap-4">
       {state?.error ? <Alert tone="danger">{state.error}</Alert> : null}
-      <CheckboxField name="enabled" defaultChecked={enabled} label="Usar cartão fidelidade nesta loja" />
+      <CheckboxField
+        name="enabled"
+        defaultChecked={state?.values ? state.values.enabled === "on" : enabled}
+        label="Usar cartão fidelidade nesta loja"
+      />
       <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
-        <TextField label="Carimbos para completar" name="total" type="number" min={3} max={30} required defaultValue={total} />
-        <TextField label="Brinde" name="reward" required maxLength={80} defaultValue={reward} placeholder="Ex.: 1 corte grátis" />
+        <TextField
+          label="Carimbos para completar"
+          name="total"
+          type="number"
+          min={3}
+          max={30}
+          required
+          defaultValue={state?.values?.total ?? total}
+        />
+        <TextField
+          label="Brinde"
+          name="reward"
+          required
+          maxLength={80}
+          defaultValue={state?.values?.reward ?? reward}
+          placeholder="Ex.: 1 corte grátis"
+        />
       </div>
       <p className="text-sm text-text-2">
         Se diminuir a quantidade, clientes que já passaram do novo total ficam com o cartão completo.
@@ -78,13 +97,13 @@ export function ServiceRow({ initial, showDuration }: { initial?: ServiceInitial
       )}
     >
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
-      <TextField label="Nome" name="name" required maxLength={60} defaultValue={initial?.name} autoComplete="off" />
+      <TextField label="Nome" name="name" required maxLength={60} defaultValue={state?.values?.name ?? initial?.name} autoComplete="off" />
       <TextField
         label="Preço (R$)"
         name="price"
         required
         inputMode="decimal"
-        defaultValue={initial?.price}
+        defaultValue={state?.values?.price ?? initial?.price}
         placeholder="0,00"
         autoComplete="off"
       />
@@ -96,7 +115,7 @@ export function ServiceRow({ initial, showDuration }: { initial?: ServiceInitial
           min={5}
           max={600}
           step={5}
-          defaultValue={initial?.durationMin}
+          defaultValue={state?.values?.durationMin ?? initial?.durationMin}
         />
       ) : null}
       <div className="flex h-11 items-center gap-3">

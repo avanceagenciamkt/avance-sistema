@@ -12,11 +12,11 @@ export function NewStoreForm() {
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       {state?.error ? <Alert tone="danger">{state.error}</Alert> : null}
-      <TextField label="Nome da loja" name="storeName" required error={state?.fields?.storeName} />
+      <TextField label="Nome da loja" name="storeName" required defaultValue={state?.values?.storeName} error={state?.fields?.storeName} />
       <SelectField
         label="Tipo de negócio"
         name="segment"
-        defaultValue=""
+        defaultValue={state?.values?.segment ?? ""}
         required
         error={state?.fields?.segment}
         options={[{ value: "", label: "Escolha…" }, ...SEGMENT_OPTIONS]}

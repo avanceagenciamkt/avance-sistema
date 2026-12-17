@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { getOpenSession } from "@/server/cash";
 import { formatTime, localDay } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { PAYMENT_LABEL } from "@/lib/payments";
@@ -10,7 +12,7 @@ import { getCustomer } from "@/server/customers";
 import { db } from "@/server/db";
 import type { PaymentMethod } from "@/server/db/schema";
 import { salesOfDay } from "@/server/sales";
-import { Badge, Card, CardHeader, EmptyState, PageHeader } from "@/ui/surface";
+import { Alert, Badge, Card, CardHeader, EmptyState, PageHeader } from "@/ui/surface";
 import { Counter } from "./counter";
 import { VoidSaleButton } from "./void-sale-button";
 
@@ -22,9 +24,10 @@ export default async function BalcaoPage({ searchParams }: PageProps<"/app">) {
   const preselect = typeof sp.cliente === "string" && can(role, "customers.view")
     ? await getCustomer(db, store.id, sp.cliente)
     : null;
-  const [services, today] = await Promise.all([
+  const [services, today, cash] = await Promise.all([
     listServices(db, store.id),
     salesOfDay(db, store.id, localDay()),
+    getOpenSession(db, store.id),
   ]);
   const canVoid = can(role, "sales.refund");
   const showTotals = can(role, "reports.view");
@@ -39,6 +42,17 @@ export default async function BalcaoPage({ searchParams }: PageProps<"/app">) {
   return (
     <>
       <PageHeader title="Balcão" description={date.charAt(0).toUpperCase() + date.slice(1)} />
+
+      {!cash && can(role, "cash.operate") ? (
+        <div className="mb-6">
+          <Alert tone="warning">
+            O caixa está fechado. As vendas entram no faturamento, mas não na conferência do dinheiro.{" "}
+            <Link href="/app/caixa" className="font-medium underline underline-offset-2">
+              Abrir caixa
+            </Link>
+          </Alert>
+        </div>
+      ) : null}
 
       <Counter
         key={preselect?.id ?? "none"}

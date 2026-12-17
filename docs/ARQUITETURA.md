@@ -43,6 +43,9 @@ Referências:
 - Regra do cartão fica na loja (`loyalty_enabled`, `loyalty_total`, `loyalty_reward`).
 - `appointments` / `orders` — agenda e pedidos; ao concluir, geram uma venda.
 - `cash_sessions` + `cash_movements` — caixa por turno: abertura, sangria, suprimento, fechamento.
+  No máximo um turno aberto por loja. Cada venda guarda o turno aberto no momento (`sales.cash_session_id`).
+  Esperado = troco inicial + vendas em dinheiro − estornos + suprimentos − sangrias; fica gravado no fechamento
+  junto com o contado e a diferença. Quem não vê relatórios fecha "às cegas" (não vê o esperado).
 - `bills`, `supplies`, `staff_payments` — financeiro.
 - `audit_log` — quem, o quê, quando, valores antes e depois.
 
