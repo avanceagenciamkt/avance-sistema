@@ -34,11 +34,11 @@ export default async function SettingsPage() {
           <Card>
             <CardHeader
               title="Profissionais"
-              description="Quem atende. Cada um vira uma coluna na Agenda. Não precisa ter login no sistema."
+              description="Quem atende. Cada um vira uma coluna na Agenda e não precisa ter login. A comissão é calculada em Finanças."
             />
             <div className="flex flex-col gap-3">
               {team.map((p) => (
-                <ProfessionalRow key={p.id} initial={{ id: p.id, name: p.name, active: p.active }} />
+                <ProfessionalRow key={p.id} initial={{ id: p.id, name: p.name, active: p.active, commissionPercent: p.commissionPercent }} />
               ))}
               {team.length === 0 ? (
                 <p className="text-sm text-text-2">

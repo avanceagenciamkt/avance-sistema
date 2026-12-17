@@ -37,6 +37,7 @@ export async function saveProfessionalAction(_: SettingsFormState, form: FormDat
     await saveProfessional(db, actor, id, {
       name: String(form.get("name") ?? ""),
       active: id ? form.get("active") === "on" : true,
+      commissionPercent: Number(String(form.get("commissionPercent") ?? "0").trim() || "0"),
     });
   } catch (err) {
     return { error: userMessage(err), values: formValues(form) };

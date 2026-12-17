@@ -79,7 +79,11 @@ export function LoyaltyForm({ enabled, total, reward }: { enabled: boolean; tota
   );
 }
 
-export function ProfessionalRow({ initial }: { initial?: { id: string; name: string; active: boolean } }) {
+export function ProfessionalRow({
+  initial,
+}: {
+  initial?: { id: string; name: string; active: boolean; commissionPercent: number };
+}) {
   const [state, action, pending] = useActionState(saveProfessionalAction, undefined);
   const saved = useSaved(state);
   const formRef = useRef<HTMLFormElement>(null);
@@ -90,7 +94,7 @@ export function ProfessionalRow({ initial }: { initial?: { id: string; name: str
     <form
       ref={formRef}
       action={action}
-      className={cn("grid items-end gap-3 sm:grid-cols-[1fr_auto]", initial && !initial.active && "opacity-60")}
+      className={cn("grid items-end gap-3 sm:grid-cols-[1fr_120px_auto]", initial && !initial.active && "opacity-60")}
     >
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
       <TextField
@@ -100,6 +104,16 @@ export function ProfessionalRow({ initial }: { initial?: { id: string; name: str
         maxLength={40}
         autoComplete="off"
         defaultValue={state?.values?.name ?? initial?.name}
+      />
+      <TextField
+        label="Comissão (%)"
+        name="commissionPercent"
+        type="number"
+        min={0}
+        max={100}
+        step={1}
+        inputMode="numeric"
+        defaultValue={state?.values?.commissionPercent ?? String(initial?.commissionPercent ?? 0)}
       />
       <div className="flex h-11 items-center gap-3">
         {initial ? <CheckboxField name="active" defaultChecked={initial.active} label="Ativo" /> : null}

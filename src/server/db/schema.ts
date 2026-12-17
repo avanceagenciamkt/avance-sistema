@@ -203,6 +203,8 @@ export const professionals = pgTable(
     name: text("name").notNull(),
     active: boolean("active").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
+    /** Comissão sobre o que o profissional vende, em % inteiro (0 a 100). */
+    commissionPercent: integer("commission_percent").notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -210,6 +212,54 @@ export const professionals = pgTable(
 );
 
 export type Professional = typeof professionals.$inferSelect;
+
+/* ---------------------------------------------------------------------------
+ * Despesas e contas a pagar
+ * ------------------------------------------------------------------------- */
+
+export const EXPENSE_CATEGORIES = [
+  "aluguel",
+  "contas",
+  "produtos",
+  "equipe",
+  "comissao",
+  "impostos",
+  "marketing",
+  "manutencao",
+  "outros",
+] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export const expenses = pgTable(
+  "expenses",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    description: text("description").notNull(),
+    category: text("category", { enum: EXPENSE_CATEGORIES }).notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    /** A despesa conta no mês do vencimento. */
+    dueDate: date("due_date").notNull(),
+    paidOn: date("paid_on"),
+    /** Comissão: de quem e de qual mês ("2026-12"). Uma por profissional e mês. */
+    professionalId: text("professional_id").references(() => professionals.id, { onDelete: "set null" }),
+    refMonth: text("ref_month"),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("expenses_store_due_idx").on(t.storeId, t.dueDate),
+    uniqueIndex("expenses_commission_uq")
+      .on(t.storeId, t.professionalId, t.refMonth)
+      .where(sql`${t.deletedAt} is null and ${t.category} = 'comissao'`),
+  ],
+);
+
+export type Expense = typeof expenses.$inferSelect;
 
 /* ---------------------------------------------------------------------------
  * Caixa por turno

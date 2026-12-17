@@ -55,7 +55,15 @@ Referências:
   No máximo um turno aberto por loja. Cada venda guarda o turno aberto no momento (`sales.cash_session_id`).
   Esperado = troco inicial + vendas em dinheiro − estornos + suprimentos − sangrias; fica gravado no fechamento
   junto com o contado e a diferença. Quem não vê relatórios fecha "às cegas" (não vê o esperado).
-- `bills`, `supplies`, `staff_payments` — financeiro.
+- `expenses` — despesas e contas a pagar (categoria, valor, vencimento, data de pagamento). Contam no mês do
+  vencimento. "Repetir todo mês" cria uma linha por mês (31/01 vira 28/02). Excluir é lógico e auditado,
+  assim como desfazer um pagamento. Comissão (`category = 'comissao'`) só nasce pelo cálculo: percentual do
+  profissional (`professionals.commission_percent`) × vendas do mês com ele; uma por profissional e mês.
+- Resultado do mês (Finanças) = faturamento (vendas concluídas) − despesas com vencimento no mês, pagas ou não.
+- Painel: números do mês no fuso da loja (vendas, ticket, clientes, faturamento por dia, formas de pagamento,
+  mais vendidos, por profissional). No mês corrente compara com o mesmo trecho do mês anterior. Lista quem
+  tem brinde liberado, quem sumiu há mais de 45 dias e os aniversariantes; o atalho do WhatsApp só aparece
+  para quem aceitou receber mensagens.
 - `audit_log` — quem, o quê, quando, valores antes e depois.
 
 Todas as tabelas de loja têm `store_id`, `created_at`, `updated_at`.

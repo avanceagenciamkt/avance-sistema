@@ -52,6 +52,48 @@ export function formatLongDay(day: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/* Meses: "2026-12" */
+
+export function localMonth(d: Date = new Date()): string {
+  return localDay(d).slice(0, 7);
+}
+
+export function isMonth(v: unknown): v is string {
+  return typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+}
+
+export function daysInMonth(month: string): number {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+/** Primeiro e último dia ("YYYY-MM-DD") e o intervalo em instantes (fim exclusivo). */
+export function monthRange(month: string) {
+  const firstDay = `${month}-01`;
+  const lastDay = `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
+  return { firstDay, lastDay, start: dayRange(firstDay).start, end: dayRange(lastDay).end };
+}
+
+export function addMonths(month: string, n: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const total = y * 12 + (m - 1) + n;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
+}
+
+/** Mesmo dia em outro mês; se o mês for mais curto, o último dia dele (31/01 + 1 mês = 28/02). */
+export function sameDayInMonth(day: string, n: number): string {
+  const month = addMonths(day.slice(0, 7), n);
+  const d = Math.min(Number(day.slice(8, 10)), daysInMonth(month));
+  return `${month}-${String(d).padStart(2, "0")}`;
+}
+
+/** "dezembro de 2026" */
+export function formatMonth(month: string): string {
+  return new Intl.DateTimeFormat("pt-BR", { timeZone: TIME_ZONE, month: "long", year: "numeric" }).format(
+    new Date(`${month}-15T12:00:00${OFFSET}`),
+  );
+}
+
 export function formatTime(d: Date): string {
   return new Intl.DateTimeFormat("pt-BR", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" }).format(d);
 }
