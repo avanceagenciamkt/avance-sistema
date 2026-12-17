@@ -1,0 +1,43 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireActor } from "@/server/auth/actor";
+import { createService, updateLoyaltySettings, updateService } from "@/server/catalog";
+import { db } from "@/server/db";
+import { userMessage } from "@/server/errors";
+
+export type SettingsFormState = { error?: string; saved?: number } | undefined;
+
+export async function saveServiceAction(_: SettingsFormState, form: FormData): Promise<SettingsFormState> {
+  const { actor } = await requireActor("settings.edit");
+  const id = String(form.get("id") ?? "");
+  const input = {
+    name: String(form.get("name") ?? ""),
+    price: String(form.get("price") ?? ""),
+    durationMin: String(form.get("durationMin") ?? "") || undefined,
+    active: id ? form.get("active") === "on" : true,
+  };
+  try {
+    if (id) await updateService(db, actor, id, input);
+    else await createService(db, actor, input);
+  } catch (err) {
+    return { error: userMessage(err) };
+  }
+  revalidatePath("/app", "layout");
+  return { saved: Date.now() };
+}
+
+export async function saveLoyaltyAction(_: SettingsFormState, form: FormData): Promise<SettingsFormState> {
+  const { actor } = await requireActor("settings.edit");
+  try {
+    await updateLoyaltySettings(db, actor, {
+      enabled: form.get("enabled") === "on",
+      total: String(form.get("total") ?? ""),
+      reward: String(form.get("reward") ?? ""),
+    });
+  } catch (err) {
+    return { error: userMessage(err) };
+  }
+  revalidatePath("/app", "layout");
+  return { saved: Date.now() };
+}

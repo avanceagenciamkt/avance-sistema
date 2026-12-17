@@ -54,6 +54,57 @@ export function TextField({ label, hint, error, className, id, ...input }: TextF
   );
 }
 
+type TextAreaFieldProps = FieldShell & Omit<ComponentProps<"textarea">, "className">;
+
+export function TextAreaField({ label, hint, error, className, id, ...rest }: TextAreaFieldProps) {
+  const auto = useId();
+  const fid = id ?? auto;
+  return (
+    <Shell id={fid} label={label} hint={hint} error={error} className={className}>
+      <textarea
+        id={fid}
+        rows={3}
+        className={cn(control, "h-auto py-2.5")}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${fid}-err` : hint ? `${fid}-hint` : undefined}
+        {...rest}
+      />
+    </Shell>
+  );
+}
+
+export function CheckboxField({
+  label,
+  hint,
+  className,
+  id,
+  ...rest
+}: { label: ReactNode; hint?: ReactNode; className?: string } & Omit<ComponentProps<"input">, "type" | "className">) {
+  const auto = useId();
+  const fid = id ?? auto;
+  return (
+    <div className={cn("flex items-start gap-3", className)}>
+      <input
+        id={fid}
+        type="checkbox"
+        className="mt-0.5 size-5 shrink-0 rounded border-border-strong accent-[var(--accent)]"
+        aria-describedby={hint ? `${fid}-hint` : undefined}
+        {...rest}
+      />
+      <div>
+        <label htmlFor={fid} className="text-[15px] text-text">
+          {label}
+        </label>
+        {hint ? (
+          <p id={`${fid}-hint`} className="text-sm text-text-2">
+            {hint}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 type SelectFieldProps = FieldShell &
   Omit<ComponentProps<"select">, "className"> & { options: Array<{ value: string; label: string }> };
 

@@ -39,7 +39,8 @@ Referências:
 - `customers` — nome, telefone, aniversário, foto, consentimento, carimbos atuais, data de exclusão lógica.
 - `services` — serviços ou itens do cardápio, com preço em centavos e duração.
 - `sales` + `sale_items` — fonte única do faturamento: data, cliente, profissional, forma de pagamento, caixa.
-- `stamps` — cada carimbo, ligado à venda e a quem deu. Resgates em `redemptions`.
+- `loyalty_events` — cada carimbo (+1), resgate (−total) e devolução por estorno (−1), ligado à venda e a quem fez. `customers.stamps` guarda o saldo atual, sempre alterado na mesma transação.
+- Regra do cartão fica na loja (`loyalty_enabled`, `loyalty_total`, `loyalty_reward`).
 - `appointments` / `orders` — agenda e pedidos; ao concluir, geram uma venda.
 - `cash_sessions` + `cash_movements` — caixa por turno: abertura, sangria, suprimento, fechamento.
 - `bills`, `supplies`, `staff_payments` — financeiro.

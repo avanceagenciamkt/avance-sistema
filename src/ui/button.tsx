@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "destructive";
 type Size = "md" | "lg" | "sm";
 
 const base =
@@ -14,6 +14,7 @@ const variants: Record<Variant, string> = {
   secondary: "bg-surface text-text border border-border-strong hover:bg-surface-2",
   ghost: "text-text-2 hover:bg-surface-2 hover:text-text",
   danger: "bg-surface text-danger border border-border-strong hover:bg-danger-soft",
+  destructive: "bg-danger text-white hover:bg-[#991b1b]",
 };
 
 const sizes: Record<Size, string> = {

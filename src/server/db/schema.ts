@@ -1,6 +1,9 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  date,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -100,6 +103,10 @@ export const stores = pgTable("stores", {
   status: text("status", { enum: ["active", "suspended"] })
     .notNull()
     .default("active"),
+  /** Cartão fidelidade: carimbos para completar e o brinde. */
+  loyaltyEnabled: boolean("loyalty_enabled").notNull().default(true),
+  loyaltyTotal: integer("loyalty_total").notNull().default(10),
+  loyaltyReward: text("loyalty_reward").notNull().default("1 serviço grátis"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -123,6 +130,154 @@ export const memberships = pgTable(
     index("memberships_user_idx").on(t.userId),
   ],
 );
+
+/* ---------------------------------------------------------------------------
+ * Clientes
+ * ------------------------------------------------------------------------- */
+
+export const customers = pgTable(
+  "customers",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Nome em minúsculas e sem acento, para a busca. */
+    searchName: text("search_name").notNull(),
+    /** Só dígitos, com DDD (ex.: 11987654321). */
+    phone: text("phone"),
+    birthday: date("birthday"),
+    notes: text("notes"),
+    /** Aceitou receber mensagens da loja (LGPD). */
+    marketingConsent: boolean("marketing_consent").notNull().default(false),
+    /** Carimbos atuais. Cada mudança tem uma linha em loyalty_events. */
+    stamps: integer("stamps").notNull().default(0),
+    lastVisitAt: timestamp("last_visit_at", { withTimezone: true }),
+    /** Exclusão: os dados pessoais são apagados e as vendas continuam no faturamento. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("customers_store_name_idx").on(t.storeId, t.searchName),
+    uniqueIndex("customers_store_phone_uq")
+      .on(t.storeId, t.phone)
+      .where(sql`${t.deletedAt} is null and ${t.phone} is not null`),
+  ],
+);
+
+/* ---------------------------------------------------------------------------
+ * Serviços e produtos (o que a loja vende)
+ * ------------------------------------------------------------------------- */
+
+export const services = pgTable(
+  "services",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    priceCents: integer("price_cents").notNull(),
+    durationMin: integer("duration_min"),
+    active: boolean("active").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("services_store_idx").on(t.storeId, t.active, t.sortOrder)],
+);
+
+/* ---------------------------------------------------------------------------
+ * Vendas: fonte única do faturamento
+ * ------------------------------------------------------------------------- */
+
+export const PAYMENT_METHODS = ["pix", "dinheiro", "debito", "credito", "outro"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const sales = pgTable(
+  "sales",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    customerId: text("customer_id").references(() => customers.id, { onDelete: "restrict" }),
+    /** Quando a venda aconteceu (pode ser diferente de quando foi lançada). */
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+    paymentMethod: text("payment_method", { enum: PAYMENT_METHODS }).notNull(),
+    totalCents: integer("total_cents").notNull(),
+    status: text("status", { enum: ["completed", "voided"] })
+      .notNull()
+      .default("completed"),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidedBy: text("voided_by").references(() => user.id, { onDelete: "set null" }),
+    voidReason: text("void_reason"),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("sales_store_occurred_idx").on(t.storeId, t.occurredAt),
+    index("sales_customer_idx").on(t.customerId, t.occurredAt),
+  ],
+);
+
+export const saleItems = pgTable(
+  "sale_items",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    saleId: text("sale_id")
+      .notNull()
+      .references(() => sales.id, { onDelete: "cascade" }),
+    serviceId: text("service_id").references(() => services.id, { onDelete: "set null" }),
+    /** Nome e preço do momento da venda: mudar o preço depois não altera o passado. */
+    description: text("description").notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+    quantity: integer("quantity").notNull(),
+    totalCents: integer("total_cents").notNull(),
+  },
+  (t) => [index("sale_items_sale_idx").on(t.saleId)],
+);
+
+/* ---------------------------------------------------------------------------
+ * Fidelidade: cada carimbo, resgate e ajuste
+ * ------------------------------------------------------------------------- */
+
+export const LOYALTY_EVENT_TYPES = ["stamp", "redeem", "reversal"] as const;
+
+export const loyaltyEvents = pgTable(
+  "loyalty_events",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    type: text("type", { enum: LOYALTY_EVENT_TYPES }).notNull(),
+    /** +1 no carimbo, −total no resgate, −1 no estorno de uma venda carimbada. */
+    delta: integer("delta").notNull(),
+    saleId: text("sale_id").references(() => sales.id, { onDelete: "set null" }),
+    reward: text("reward"),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("loyalty_customer_idx").on(t.customerId, t.createdAt),
+    index("loyalty_sale_idx").on(t.saleId),
+  ],
+);
+
+export type Store = typeof stores.$inferSelect;
+export type Customer = typeof customers.$inferSelect;
+export type Service = typeof services.$inferSelect;
+export type Sale = typeof sales.$inferSelect;
 
 /* ---------------------------------------------------------------------------
  * Auditoria: quem fez o quê, quando

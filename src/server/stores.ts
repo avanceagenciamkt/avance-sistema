@@ -3,7 +3,8 @@ import { z } from "zod";
 import { SEGMENT_INFO } from "@/lib/segments";
 import { audit } from "@/server/audit";
 import type { Db } from "@/server/db/client";
-import { memberships, SEGMENTS, stores } from "@/server/db/schema";
+import { DEFAULT_SERVICES } from "@/server/catalog";
+import { memberships, SEGMENTS, services, stores } from "@/server/db/schema";
 
 export const newStoreSchema = z.object({
   storeName: z
@@ -28,6 +29,9 @@ export async function createStoreForUser(db: Db, userId: string, input: NewStore
       })
       .returning();
     await tx.insert(memberships).values({ storeId: store.id, userId, role: "owner" });
+    await tx.insert(services).values(
+      DEFAULT_SERVICES[input.segment].map((s, i) => ({ ...s, storeId: store.id, sortOrder: i + 1 })),
+    );
     await audit(tx, {
       storeId: store.id,
       userId,

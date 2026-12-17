@@ -1,16 +1,57 @@
 import type { Metadata } from "next";
+import { centsToInput } from "@/lib/money";
+import { SEGMENT_INFO } from "@/lib/segments";
 import { requireStore } from "@/server/auth/session";
-import { ComingSoon } from "../coming-soon";
+import { listServices } from "@/server/catalog";
+import { db } from "@/server/db";
+import { Card, CardHeader, PageHeader } from "@/ui/surface";
+import { LoyaltyForm, ServiceRow } from "./forms";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
-export default async function Page() {
-  await requireStore("settings.edit");
+export default async function SettingsPage() {
+  const { store } = await requireStore("settings.edit");
+  const services = await listServices(db, store.id, { includeInactive: true });
+  const agenda = SEGMENT_INFO[store.segment].flow === "agenda";
+
   return (
-    <ComingSoon
-      title="Ajustes"
-      description="Loja, serviços, equipe e acessos."
-      next="Próxima etapa: dados da loja, serviços e preços, equipe e convites."
-    />
+    <>
+      <PageHeader title="Ajustes" description={store.name} />
+      <div className="flex flex-col gap-6">
+        <Card>
+          <CardHeader
+            title="Cartão fidelidade"
+            description="Um carimbo por atendimento. Ao completar, o cliente ganha o brinde."
+          />
+          <LoyaltyForm enabled={store.loyaltyEnabled} total={store.loyaltyTotal} reward={store.loyaltyReward} />
+        </Card>
+
+        <Card>
+          <CardHeader
+            title={agenda ? "Serviços e preços" : "Produtos e preços"}
+            description="Mudar um preço não altera vendas já feitas. Itens desativados somem do Balcão, mas continuam no histórico."
+          />
+          <div className="flex flex-col gap-3">
+            {services.map((s) => (
+              <ServiceRow
+                key={s.id}
+                showDuration={agenda}
+                initial={{
+                  id: s.id,
+                  name: s.name,
+                  price: centsToInput(s.priceCents),
+                  durationMin: s.durationMin ? String(s.durationMin) : "",
+                  active: s.active,
+                }}
+              />
+            ))}
+            <div className="mt-2 border-t border-border pt-4">
+              <p className="mb-3 text-sm font-medium">Adicionar novo</p>
+              <ServiceRow showDuration={agenda} />
+            </div>
+          </div>
+        </Card>
+      </div>
+    </>
   );
 }

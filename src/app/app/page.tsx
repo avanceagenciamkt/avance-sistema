@@ -1,21 +1,35 @@
-import { Receipt } from "lucide-react";
 import type { Metadata } from "next";
-import { ROLE_LABEL } from "@/server/auth/permissions";
+import { formatTime, localDay } from "@/lib/dates";
+import { formatBRL } from "@/lib/money";
+import { PAYMENT_LABEL } from "@/lib/payments";
+import { listServices } from "@/server/catalog";
+import { phoneFor } from "@/server/auth/actor";
+import { can } from "@/server/auth/permissions";
 import { requireStore } from "@/server/auth/session";
-import { Card, EmptyState, PageHeader } from "@/ui/surface";
+import { getCustomer } from "@/server/customers";
+import { db } from "@/server/db";
+import type { PaymentMethod } from "@/server/db/schema";
+import { salesOfDay } from "@/server/sales";
+import { Badge, Card, CardHeader, EmptyState, PageHeader } from "@/ui/surface";
+import { Counter } from "./counter";
+import { VoidSaleButton } from "./void-sale-button";
 
 export const metadata: Metadata = { title: "Balcão" };
 
-function greeting(d = new Date()) {
-  const h = Number(
-    new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(d),
-  );
-  return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
-}
+export default async function BalcaoPage({ searchParams }: PageProps<"/app">) {
+  const { store, role } = await requireStore("sales.create");
+  const sp = await searchParams;
+  const preselect = typeof sp.cliente === "string" && can(role, "customers.view")
+    ? await getCustomer(db, store.id, sp.cliente)
+    : null;
+  const [services, today] = await Promise.all([
+    listServices(db, store.id),
+    salesOfDay(db, store.id, localDay()),
+  ]);
+  const canVoid = can(role, "sales.refund");
+  const showTotals = can(role, "reports.view");
 
-export default async function BalcaoPage() {
-  const { user, role } = await requireStore();
-  const today = new Intl.DateTimeFormat("pt-BR", {
+  const date = new Intl.DateTimeFormat("pt-BR", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -24,14 +38,68 @@ export default async function BalcaoPage() {
 
   return (
     <>
-      <PageHeader
-        title={`${greeting()}, ${user.name.split(" ")[0]}`}
-        description={`${today.charAt(0).toUpperCase()}${today.slice(1)} · ${ROLE_LABEL[role]}`}
+      <PageHeader title="Balcão" description={date.charAt(0).toUpperCase() + date.slice(1)} />
+
+      <Counter
+        key={preselect?.id ?? "none"}
+        services={services.map((s) => ({ id: s.id, name: s.name, priceCents: s.priceCents }))}
+        loyalty={{ enabled: store.loyaltyEnabled, total: store.loyaltyTotal, reward: store.loyaltyReward }}
+        canRedeem={can(role, "rewards.redeem")}
+        canCreateCustomer={can(role, "customers.edit")}
+        canPickCustomer={can(role, "customers.view")}
+        initialCustomer={
+          preselect
+            ? { id: preselect.id, name: preselect.name, phone: phoneFor(role, preselect.phone), stamps: preselect.stamps }
+            : null
+        }
       />
-      <Card>
-        <EmptyState icon={<Receipt />} title="Atendimento no balcão">
-          Aqui você vai buscar o cliente, registrar a venda e dar o carimbo. É a próxima parte em construção.
-        </EmptyState>
+
+      <Card flush className="mt-8">
+        <div className="flex flex-wrap items-end justify-between gap-4 px-5 pt-5">
+          <CardHeader
+            title="Vendas de hoje"
+            description={`${today.count} ${today.count === 1 ? "venda" : "vendas"}`}
+          />
+          {showTotals ? (
+            <div className="mb-4 text-right">
+              <p className="tabular text-xl font-semibold">{formatBRL(today.totalCents)}</p>
+              <p className="text-sm text-text-2">
+                {Object.entries(today.byPayment)
+                  .map(([k, v]) => `${PAYMENT_LABEL[k as PaymentMethod]} ${formatBRL(v)}`)
+                  .join(" · ") || "Nenhum valor ainda"}
+              </p>
+            </div>
+          ) : null}
+        </div>
+        {today.sales.length === 0 ? (
+          <EmptyState title="Nenhuma venda hoje">As vendas registradas aparecem aqui.</EmptyState>
+        ) : (
+          <ul className="divide-y divide-border border-t border-border">
+            {today.sales.map((s) => {
+              const voided = s.status === "voided";
+              const what = s.items.map((i) => (i.quantity > 1 ? `${i.quantity}× ${i.description}` : i.description)).join(", ");
+              return (
+                <li key={s.id} className="flex items-center gap-4 px-5 py-3">
+                  <span className="tabular w-12 shrink-0 text-sm text-text-2">{formatTime(s.occurredAt)}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className={voided ? "truncate text-text-3 line-through" : "truncate font-medium"}>{what}</p>
+                    <p className="truncate text-sm text-text-2">
+                      {s.customerName ?? "Sem cliente"} · {PAYMENT_LABEL[s.paymentMethod]}
+                      {voided && s.voidReason ? ` · Estorno: ${s.voidReason}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    {voided ? <Badge tone="danger">Estornada</Badge> : null}
+                    <span className={voided ? "tabular text-text-3 line-through" : "tabular font-medium"}>
+                      {formatBRL(s.totalCents)}
+                    </span>
+                    {canVoid && !voided ? <VoidSaleButton saleId={s.id} summary={`${what} · ${formatBRL(s.totalCents)}`} /> : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </Card>
     </>
   );
