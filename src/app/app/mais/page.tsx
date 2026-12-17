@@ -1,0 +1,53 @@
+import { ChevronRight, LogOut } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { signOutAction } from "@/app/actions/auth";
+import { SEGMENT_INFO } from "@/lib/segments";
+import { can, ROLE_LABEL } from "@/server/auth/permissions";
+import { requireStore } from "@/server/auth/session";
+import { Card, PageHeader } from "@/ui/surface";
+import { navItems } from "../nav";
+
+export const metadata: Metadata = { title: "Mais" };
+
+export default async function MorePage() {
+  const { user, store, role } = await requireStore();
+  const items = navItems(SEGMENT_INFO[store.segment].flow).filter(
+    (i) => !i.primary && (!i.permission || can(role, i.permission)),
+  );
+
+  return (
+    <>
+      <PageHeader title="Mais" />
+      {items.length ? (
+        <Card flush className="mb-4">
+          <ul className="divide-y divide-border">
+            {items.map((it) => (
+              <li key={it.href}>
+                <Link href={it.href} className="flex h-14 items-center justify-between px-5 hover:bg-surface-2">
+                  <span className="font-medium">{it.label}</span>
+                  <ChevronRight aria-hidden className="size-5 text-text-3" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+      <Card>
+        <p className="font-medium">{user.name}</p>
+        <p className="text-sm text-text-2">
+          {user.email} · {ROLE_LABEL[role]} em {store.name}
+        </p>
+        <form action={signOutAction} className="mt-4">
+          <button
+            type="submit"
+            className="inline-flex h-11 items-center gap-2 rounded-md border border-border-strong px-4 font-medium hover:bg-surface-2"
+          >
+            <LogOut aria-hidden className="size-[18px]" strokeWidth={1.75} />
+            Sair
+          </button>
+        </form>
+      </Card>
+    </>
+  );
+}
