@@ -6,6 +6,7 @@ import { listServices } from "@/server/catalog";
 import { db } from "@/server/db";
 import { LinkButton } from "@/ui/button";
 import { Card, CardHeader, PageHeader } from "@/ui/surface";
+import { AppearanceForm } from "./appearance-form";
 import { LoyaltyForm, ProfessionalRow, ServiceRow } from "./forms";
 import { listProfessionals } from "@/server/team";
 
@@ -23,6 +24,13 @@ export default async function SettingsPage() {
     <>
       <PageHeader back={{ href: "/app/mais", label: "Mais", mobileOnly: true }} title="Ajustes" description={store.name} />
       <div className="flex flex-col gap-6">
+        <Card>
+          <CardHeader
+            title="Aparência"
+            description="A cor dos botões e destaques e a logo que aparece no menu. O resto do sistema não muda."
+          />
+          <AppearanceForm storeName={store.name} accentColor={store.accentColor} logo={store.logo} />
+        </Card>
         <Card>
           <CardHeader
             title="Cartão fidelidade"

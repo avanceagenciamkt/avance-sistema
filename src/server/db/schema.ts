@@ -109,6 +109,8 @@ export const stores = pgTable("stores", {
   segment: text("segment", { enum: SEGMENTS }).notNull(),
   /** Cor de destaque da loja (hex). A interface checa o contraste antes de usar. */
   accentColor: text("accent_color").notNull().default("#E8590C"),
+  /** Logo da loja já reduzida no navegador (data URL de imagem, até ~150 KB). */
+  logo: text("logo"),
   status: text("status", { enum: ["active", "suspended"] })
     .notNull()
     .default("active"),

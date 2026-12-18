@@ -6,6 +6,7 @@ import { SEGMENT_INFO } from "@/lib/segments";
 import { can, ROLE_LABEL } from "@/server/auth/permissions";
 import { requireStore } from "@/server/auth/session";
 import { AvanceSignature } from "@/ui/brand";
+import { StoreBadge } from "@/ui/store-badge";
 import { navItems } from "./nav";
 import { BottomNav, SideNav } from "./nav-links";
 
@@ -23,12 +24,8 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     <div className="min-h-dvh" style={accentVars(store.accentColor) as CSSProperties}>
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-border bg-surface md:flex">
         <div className="flex items-center gap-3 border-b border-border px-4 py-4">
-          <span
-            aria-hidden
-            className="grid size-9 shrink-0 place-items-center rounded-md bg-accent text-[15px] font-semibold text-on-accent"
-          >
-            {store.name.trim().charAt(0).toUpperCase()}
-          </span>
+          <StoreBadge name={store.name} logo={store.logo} />
+
           <div className="min-w-0">
             <p className="truncate font-semibold leading-tight text-text">{store.name}</p>
             <p className="truncate text-sm text-text-2">{SEGMENT_INFO[store.segment].label}</p>
@@ -56,7 +53,10 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
 
       {/* Topo no celular */}
       <header className="sticky top-0 z-20 flex h-14 items-center border-b border-border bg-surface/95 px-4 backdrop-blur md:hidden">
-        <p className="truncate font-semibold">{store.name}</p>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <StoreBadge name={store.name} logo={store.logo} className="size-8 text-sm" />
+          <p className="truncate font-semibold">{store.name}</p>
+        </div>
       </header>
 
       <main className="px-4 pb-28 pt-6 sm:px-6 md:ml-60 md:pb-10 md:pt-8 lg:px-10 lg:pt-10">
