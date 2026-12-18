@@ -97,7 +97,7 @@ export const rateLimit = pgTable("rate_limit", {
  * Lojas e papéis
  * ------------------------------------------------------------------------- */
 
-export const SEGMENTS = ["barbearia", "salao", "assados"] as const;
+export const SEGMENTS = ["barbearia", "salao", "assados", "agencia"] as const;
 export type Segment = (typeof SEGMENTS)[number];
 
 export const ROLES = ["owner", "manager", "staff"] as const;
@@ -527,6 +527,200 @@ export const loyaltyEvents = pgTable(
   ],
 );
 
+/* ---------------------------------------------------------------------------
+ * Agência: etapas padrão de cada serviço, projetos, entregas e etapas
+ * ------------------------------------------------------------------------- */
+
+/** Modelo de processo de um serviço (ex.: Reel → Roteiro, Gravação, Edição, Aprovação, Publicação). */
+export const serviceSteps = pgTable(
+  "service_steps",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    serviceId: text("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    /** Quem costuma fazer e quanto recebe por etapa entregue. */
+    professionalId: text("professional_id").references(() => professionals.id, { onDelete: "set null" }),
+    payCents: integer("pay_cents").notNull().default(0),
+    /** Dias de trabalho previstos para a etapa (base para calcular os prazos). */
+    days: integer("days").notNull().default(1),
+    createdAt: createdAt(),
+  },
+  (t) => [index("service_steps_service_idx").on(t.serviceId, t.position)],
+);
+
+export const PROJECT_STATUSES = ["active", "paused", "done", "canceled"] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+export const projects = pgTable(
+  "projects",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "restrict" }),
+    title: text("title").notNull(),
+    status: text("status", { enum: PROJECT_STATUSES }).notNull().default("active"),
+    startDate: date("start_date").notNull(),
+    dueDate: date("due_date").notNull(),
+    notes: text("notes"),
+    /** Valor cobrado do cliente: soma das entregas (recalculada a cada mudança). */
+    priceCents: integer("price_cents").notNull().default(0),
+    /** Já recebido do cliente (vendas geradas pelo projeto). */
+    receivedCents: integer("received_cents").notNull().default(0),
+    /** Lead do CRM que virou este projeto. */
+    leadId: text("lead_id"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("projects_store_status_idx").on(t.storeId, t.status, t.dueDate),
+    index("projects_customer_idx").on(t.customerId),
+  ],
+);
+
+export const deliverables = pgTable(
+  "deliverables",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    serviceId: text("service_id").references(() => services.id, { onDelete: "set null" }),
+    /** "Reel 1 de 4", "Tráfego pago (adicional)". */
+    title: text("title").notNull(),
+    priceCents: integer("price_cents").notNull().default(0),
+    dueDate: date("due_date").notNull(),
+    position: integer("position").notNull().default(0),
+    /** Fica preenchido quando todas as etapas terminam. */
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    canceledAt: timestamp("canceled_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("deliverables_project_idx").on(t.projectId, t.position)],
+);
+
+export const STEP_STATUSES = ["todo", "doing", "done"] as const;
+export type StepStatus = (typeof STEP_STATUSES)[number];
+
+export const deliverableSteps = pgTable(
+  "deliverable_steps",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    deliverableId: text("deliverable_id")
+      .notNull()
+      .references(() => deliverables.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    professionalId: text("professional_id").references(() => professionals.id, { onDelete: "set null" }),
+    /** Valor pago ao profissional por esta etapa entregue. */
+    payCents: integer("pay_cents").notNull().default(0),
+    dueDate: date("due_date").notNull(),
+    status: text("status", { enum: STEP_STATUSES }).notNull().default("todo"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    completedBy: text("completed_by").references(() => user.id, { onDelete: "set null" }),
+    /** Despesa de repasse que pagou esta etapa. */
+    payoutExpenseId: text("payout_expense_id").references(() => expenses.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("deliverable_steps_deliverable_idx").on(t.deliverableId, t.position),
+    index("deliverable_steps_store_due_idx").on(t.storeId, t.status, t.dueDate),
+    index("deliverable_steps_professional_idx").on(t.storeId, t.professionalId),
+  ],
+);
+
+/* ---------------------------------------------------------------------------
+ * CRM: leads e o histórico da relação
+ * ------------------------------------------------------------------------- */
+
+export const LEAD_STAGES = ["novo", "contato", "qualificado", "proposta", "negociacao", "ganho", "perdido"] as const;
+export type LeadStage = (typeof LEAD_STAGES)[number];
+
+export const LEAD_SOURCES = ["instagram", "whatsapp", "indicacao", "site", "google", "evento", "outro"] as const;
+export type LeadSource = (typeof LEAD_SOURCES)[number];
+
+export const leads = pgTable(
+  "leads",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    company: text("company"),
+    phone: text("phone"),
+    email: text("email"),
+    source: text("source", { enum: LEAD_SOURCES }).notNull().default("outro"),
+    stage: text("stage", { enum: LEAD_STAGES }).notNull().default("novo"),
+    /** Valor estimado por mês, em centavos. */
+    valueCents: integer("value_cents").notNull().default(0),
+    /** Qualificação: tem verba, fala com quem decide, a necessidade é clara, quer começar logo. */
+    hasBudget: boolean("has_budget").notNull().default(false),
+    isDecisionMaker: boolean("is_decision_maker").notNull().default(false),
+    hasNeed: boolean("has_need").notNull().default(false),
+    hasTiming: boolean("has_timing").notNull().default(false),
+    nextAction: text("next_action"),
+    nextActionDate: date("next_action_date"),
+    notes: text("notes"),
+    lostReason: text("lost_reason"),
+    customerId: text("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    stageChangedAt: timestamp("stage_changed_at", { withTimezone: true }).notNull().defaultNow(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("leads_store_stage_idx").on(t.storeId, t.stage),
+    index("leads_store_next_idx").on(t.storeId, t.nextActionDate),
+  ],
+);
+
+export const LEAD_EVENT_TYPES = ["nota", "ligacao", "reuniao", "mensagem", "etapa"] as const;
+export type LeadEventType = (typeof LEAD_EVENT_TYPES)[number];
+
+export const leadEvents = pgTable(
+  "lead_events",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => leads.id, { onDelete: "cascade" }),
+    type: text("type", { enum: LEAD_EVENT_TYPES }).notNull(),
+    text: text("text"),
+    fromStage: text("from_stage", { enum: LEAD_STAGES }),
+    toStage: text("to_stage", { enum: LEAD_STAGES }),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("lead_events_lead_idx").on(t.leadId, t.createdAt)],
+);
+
+export type Project = typeof projects.$inferSelect;
+export type Deliverable = typeof deliverables.$inferSelect;
+export type DeliverableStep = typeof deliverableSteps.$inferSelect;
+export type Lead = typeof leads.$inferSelect;
 export type Store = typeof stores.$inferSelect;
 export type Customer = typeof customers.$inferSelect;
 export type Service = typeof services.$inferSelect;

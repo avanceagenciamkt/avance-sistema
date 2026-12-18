@@ -4,9 +4,11 @@ import Link from "next/link";
 import { signOutAction } from "@/app/actions/auth";
 import { SEGMENT_INFO } from "@/lib/segments";
 import { can, ROLE_LABEL } from "@/server/auth/permissions";
-import { requireStore } from "@/server/auth/session";
+import { listUserStores, requireStore } from "@/server/auth/session";
+import { canCreateSegment } from "@/server/stores";
 import { Card, PageHeader } from "@/ui/surface";
 import { navItems } from "../nav";
+import { StoreSwitcher } from "../store-switcher";
 
 export const metadata: Metadata = { title: "Mais" };
 
@@ -15,10 +17,17 @@ export default async function MorePage() {
   const items = navItems(SEGMENT_INFO[store.segment].flow).filter(
     (i) => !i.primary && (!i.permission || can(role, i.permission)),
   );
+  const myStores = await listUserStores(user.id);
+  const canCreate = canCreateSegment(user.email, "agencia");
 
   return (
     <>
       <PageHeader title="Mais" />
+      {myStores.length > 1 || canCreate ? (
+        <Card flush className="mb-4">
+          <StoreSwitcher current={store.id} stores={myStores} canCreate={canCreate} />
+        </Card>
+      ) : null}
       {items.length ? (
         <Card flush className="mb-4">
           <ul className="divide-y divide-border">

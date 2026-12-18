@@ -5,7 +5,7 @@ import { formatMonth, isDay, localDay, monthRange, sameDayInMonth } from "@/lib/
 import { parseBRL } from "@/lib/money";
 import { audit } from "@/server/audit";
 import type { Db } from "@/server/db/client";
-import { EXPENSE_CATEGORIES, expenses, professionals } from "@/server/db/schema";
+import { deliverableSteps, EXPENSE_CATEGORIES, expenses, professionals } from "@/server/db/schema";
 import { assertCan, isUniqueViolation, RuleError, type Actor } from "@/server/errors";
 import { completedSales, summarize } from "@/server/reports";
 
@@ -92,6 +92,11 @@ export async function deleteExpense(db: Db, actor: Actor, id: string) {
   const e = await getOwn(db, actor, id);
   await db.transaction(async (tx) => {
     await tx.update(expenses).set({ deletedAt: new Date() }).where(eq(expenses.id, id));
+    // Repasse da agência excluído: as etapas voltam para "a repassar".
+    await tx
+      .update(deliverableSteps)
+      .set({ payoutExpenseId: null })
+      .where(and(eq(deliverableSteps.storeId, actor.storeId), eq(deliverableSteps.payoutExpenseId, id)));
     await audit(tx, {
       storeId: actor.storeId,
       userId: actor.userId,

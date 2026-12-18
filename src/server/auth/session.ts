@@ -75,3 +75,13 @@ export async function requireStore(permission?: Permission): Promise<StoreContex
   if (permission && !can(ctx.role, permission)) redirect("/app/sem-permissao");
   return { ...ctx, user };
 }
+
+/** Lojas de que a pessoa participa, para trocar de loja. */
+export const listUserStores = cache(async (userId: string) =>
+  db
+    .select({ id: stores.id, name: stores.name })
+    .from(memberships)
+    .innerJoin(stores, eq(stores.id, memberships.storeId))
+    .where(eq(memberships.userId, userId))
+    .orderBy(asc(stores.name)),
+);

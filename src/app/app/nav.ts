@@ -1,3 +1,4 @@
+import type { Flow } from "@/lib/segments";
 import type { Permission } from "@/server/auth/permissions";
 
 export type NavIcon =
@@ -5,6 +6,9 @@ export type NavIcon =
   | "balcao"
   | "agenda"
   | "pedidos"
+  | "projetos"
+  | "prazos"
+  | "crm"
   | "clientes"
   | "caixa"
   | "painel"
@@ -28,7 +32,20 @@ export const NAV_GROUPS: Record<NavItem["group"], string> = {
   gestao: "Gestão",
 };
 
-export function navItems(flow: "agenda" | "pedidos"): NavItem[] {
+export function navItems(flow: Flow): NavItem[] {
+  if (flow === "projetos") {
+    // Agência: o dia a dia é projeto, prazo e relacionamento; sem balcão nem caixa de gaveta.
+    return [
+      { href: "/app", label: "Início", icon: "inicio", group: "operacao", primary: true },
+      { href: "/app/projetos", label: "Projetos", icon: "projetos", permission: "projects.edit", group: "operacao", primary: true },
+      { href: "/app/prazos", label: "Prazos", icon: "prazos", permission: "projects.edit", group: "operacao", primary: true },
+      { href: "/app/crm", label: "CRM", icon: "crm", permission: "crm.edit", group: "operacao", primary: true },
+      { href: "/app/clientes", label: "Clientes", icon: "clientes", permission: "customers.view", group: "operacao" },
+      { href: "/app/painel", label: "Painel", icon: "painel", permission: "reports.view", group: "gestao" },
+      { href: "/app/financas", label: "Finanças", icon: "financas", permission: "finance.view", group: "gestao" },
+      { href: "/app/ajustes", label: "Ajustes", icon: "ajustes", permission: "settings.edit", group: "gestao" },
+    ];
+  }
   return [
     { href: "/app", label: "Início", icon: "inicio", group: "operacao", primary: true },
     { href: "/app/balcao", label: "Balcão", icon: "balcao", permission: "sales.create", group: "operacao", primary: true },

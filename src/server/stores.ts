@@ -6,6 +6,7 @@ import { audit } from "@/server/audit";
 import type { Db } from "@/server/db/client";
 import { assertCan, RuleError, type Actor } from "@/server/errors";
 import { DEFAULT_SERVICES } from "@/server/catalog";
+import { seedAgencySteps } from "@/server/agency";
 import { memberships, SEGMENTS, services, stores } from "@/server/db/schema";
 
 export const newStoreSchema = z.object({
@@ -19,6 +20,18 @@ export const newStoreSchema = z.object({
 
 export type NewStore = z.infer<typeof newStoreSchema>;
 
+/**
+ * Tipos fechados (agência) só para os e-mails liberados na variável AGENCIA_EMAILS (separados por vírgula).
+ */
+export function canCreateSegment(email: string, segment: (typeof SEGMENTS)[number]): boolean {
+  if (SEGMENT_INFO[segment].public) return true;
+  const allowed = (process.env.AGENCIA_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return allowed.includes(email.trim().toLowerCase());
+}
+
 /** Cria a loja e torna o usuário dono dela, numa única transação, com registro de auditoria. */
 export async function createStoreForUser(db: Db, userId: string, input: NewStore) {
   return db.transaction(async (tx) => {
@@ -28,12 +41,16 @@ export async function createStoreForUser(db: Db, userId: string, input: NewStore
         name: input.storeName,
         segment: input.segment,
         accentColor: SEGMENT_INFO[input.segment].defaultAccent,
+        // Agência não usa cartão fidelidade.
+        loyaltyEnabled: input.segment !== "agencia",
       })
       .returning();
     await tx.insert(memberships).values({ storeId: store.id, userId, role: "owner" });
-    await tx.insert(services).values(
-      DEFAULT_SERVICES[input.segment].map((s, i) => ({ ...s, storeId: store.id, sortOrder: i + 1 })),
-    );
+    const created = await tx
+      .insert(services)
+      .values(DEFAULT_SERVICES[input.segment].map((s, i) => ({ ...s, storeId: store.id, sortOrder: i + 1 })))
+      .returning({ id: services.id, name: services.name });
+    if (input.segment === "agencia") await seedAgencySteps(tx, store.id, created);
     await audit(tx, {
       storeId: store.id,
       userId,

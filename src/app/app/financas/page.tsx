@@ -8,6 +8,8 @@ import { requireStore } from "@/server/auth/session";
 import { db } from "@/server/db";
 import type { ExpenseCategory } from "@/server/db/schema";
 import { commissions, monthResult } from "@/server/finance";
+import { pendingPayouts } from "@/server/agency";
+import { PayoutTable } from "./payouts";
 import { Alert, Card, CardHeader, PageHeader } from "@/ui/surface";
 import { MonthNav, RankedBars, StatTile } from "../report-ui";
 import { CommissionTable, ExpenseList, NewExpenseButton } from "./finance-client";
@@ -20,10 +22,12 @@ export default async function FinancePage({ searchParams }: PageProps<"/app/fina
   const month = isMonth(sp.mes) ? sp.mes : localMonth();
   const today = localDay();
   const agenda = SEGMENT_INFO[store.segment].flow === "agenda";
+  const agency = SEGMENT_INFO[store.segment].flow === "projetos";
 
-  const [r, team] = await Promise.all([
+  const [r, team, payouts] = await Promise.all([
     monthResult(db, store.id, month, today),
     agenda ? commissions(db, store.id, month) : Promise.resolve([]),
+    agency ? pendingPayouts(db, store.id) : Promise.resolve([]),
   ]);
   const monthName = formatMonth(month).split(" ")[0];
   const positive = r.resultCents >= 0;
@@ -99,6 +103,18 @@ export default async function FinancePage({ searchParams }: PageProps<"/app/fina
           />
         </Card>
       </div>
+
+      {agency ? (
+        <Card flush>
+          <div className="px-5 pt-5">
+            <CardHeader
+              title="Repasses a profissionais"
+              description="Etapas concluídas com valor por trabalho entregue, ainda não lançadas."
+            />
+          </div>
+          <PayoutTable rows={payouts} />
+        </Card>
+      ) : null}
 
       {agenda ? (
         <Card flush>

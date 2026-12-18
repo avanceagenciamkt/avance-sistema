@@ -6,6 +6,7 @@ import { audit } from "@/server/audit";
 import type { Db } from "@/server/db/client";
 import { services, stores, type Segment } from "@/server/db/schema";
 import { assertCan, RuleError, type Actor } from "@/server/errors";
+import { AGENCY_TEMPLATES } from "@/server/agency-templates";
 
 /** Sugestões iniciais por tipo de negócio. O dono ajusta nomes e preços em Ajustes. */
 export const DEFAULT_SERVICES: Record<Segment, Array<{ name: string; priceCents: number; durationMin?: number }>> = {
@@ -27,6 +28,7 @@ export const DEFAULT_SERVICES: Record<Segment, Array<{ name: string; priceCents:
     { name: "Costela (kg)", priceCents: 7990 },
     { name: "Farofa", priceCents: 1200 },
   ],
+  agencia: AGENCY_TEMPLATES.map(({ name, priceCents }) => ({ name, priceCents })),
 };
 
 export async function listServices(db: Db, storeId: string, opts: { includeInactive?: boolean } = {}) {

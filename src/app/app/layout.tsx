@@ -4,7 +4,9 @@ import { signOutAction } from "@/app/actions/auth";
 import { accentVars } from "@/lib/color";
 import { SEGMENT_INFO } from "@/lib/segments";
 import { can, ROLE_LABEL } from "@/server/auth/permissions";
-import { requireStore } from "@/server/auth/session";
+import { listUserStores, requireStore } from "@/server/auth/session";
+import { canCreateSegment } from "@/server/stores";
+import { StoreSwitcher } from "./store-switcher";
 import { AvanceSignature } from "@/ui/brand";
 import { StoreBadge } from "@/ui/store-badge";
 import { navItems } from "./nav";
@@ -16,6 +18,8 @@ import { BottomNav, SideNav } from "./nav-links";
  */
 export default async function AppLayout({ children }: LayoutProps<"/app">) {
   const { user, store, role } = await requireStore();
+  const myStores = await listUserStores(user.id);
+  const canCreate = canCreateSegment(user.email, "agencia");
   const items = navItems(SEGMENT_INFO[store.segment].flow).filter(
     (i) => !i.permission || can(role, i.permission),
   );
@@ -31,6 +35,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
             <p className="truncate text-sm text-text-2">{SEGMENT_INFO[store.segment].label}</p>
           </div>
         </div>
+        <StoreSwitcher current={store.id} stores={myStores} canCreate={canCreate} />
         <nav aria-label="Principal" className="flex-1 overflow-y-auto px-3 py-4">
           <SideNav items={items} />
         </nav>

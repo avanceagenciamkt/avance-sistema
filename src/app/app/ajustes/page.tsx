@@ -9,6 +9,8 @@ import { Card, CardHeader, PageHeader } from "@/ui/surface";
 import { AppearanceForm } from "./appearance-form";
 import { LoyaltyForm, ProfessionalRow, ServiceRow } from "./forms";
 import { listProfessionals } from "@/server/team";
+import { listServiceSteps } from "@/server/agency";
+import { ServiceStepsEditor } from "./service-steps";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
@@ -18,7 +20,10 @@ export default async function SettingsPage() {
     listServices(db, store.id, { includeInactive: true }),
     listProfessionals(db, store.id, { includeInactive: true }),
   ]);
-  const agenda = SEGMENT_INFO[store.segment].flow === "agenda";
+  const flow = SEGMENT_INFO[store.segment].flow;
+  const agenda = flow === "agenda";
+  const agency = flow === "projetos";
+  const templates = agency ? await listServiceSteps(db, store.id) : [];
 
   return (
     <>
@@ -31,6 +36,7 @@ export default async function SettingsPage() {
           />
           <AppearanceForm storeName={store.name} accentColor={store.accentColor} logo={store.logo} />
         </Card>
+        {agency ? null : (
         <Card>
           <CardHeader
             title="Cartão fidelidade"
@@ -38,12 +44,17 @@ export default async function SettingsPage() {
           />
           <LoyaltyForm enabled={store.loyaltyEnabled} total={store.loyaltyTotal} reward={store.loyaltyReward} />
         </Card>
+        )}
 
-        {agenda ? (
+        {agenda || agency ? (
           <Card>
             <CardHeader
-              title="Profissionais"
-              description="Quem atende. Cada um vira uma coluna na Agenda e não precisa ter login. A comissão é calculada em Finanças."
+              title={agency ? "Profissionais e terceirizados" : "Profissionais"}
+              description={
+                agency
+                  ? "Quem executa as etapas: equipe e freelancers. Não precisam ter login. O valor por etapa entregue vira repasse em Finanças."
+                  : "Quem atende. Cada um vira uma coluna na Agenda e não precisa ter login. A comissão é calculada em Finanças."
+              }
             />
             <div className="flex flex-col gap-3">
               {team.map((p) => (
@@ -64,7 +75,7 @@ export default async function SettingsPage() {
 
         <Card>
           <CardHeader
-            title={agenda ? "Serviços e preços" : "Produtos e preços"}
+            title={agenda || agency ? "Serviços e preços" : "Produtos e preços"}
             description="Mudar um preço não altera vendas já feitas. Itens desativados somem do Balcão, mas continuam no histórico."
           />
           <div className="flex flex-col gap-3">
@@ -88,6 +99,45 @@ export default async function SettingsPage() {
           </div>
         </Card>
 
+        {agency ? (
+          <Card>
+            <CardHeader
+              title="Processo de cada serviço"
+              description="As etapas que todo projeto novo recebe, com o prazo em dias, quem faz e quanto recebe. Em cada projeto dá para mudar, incluir ou tirar etapas."
+            />
+            <div className="flex flex-col divide-y divide-border">
+              {services
+                .filter((s) => s.active)
+                .map((s) => (
+                  <details key={s.id} className="group py-3 first:pt-0">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium">
+                      {s.name}
+                      <span className="text-sm font-normal text-text-2">
+                        {templates.filter((t) => t.serviceId === s.id).length} etapas
+                      </span>
+                    </summary>
+                    <div className="mt-3">
+                      <ServiceStepsEditor
+                        serviceId={s.id}
+                        serviceName={s.name}
+                        professionals={team.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }))}
+                        initial={templates
+                          .filter((t) => t.serviceId === s.id)
+                          .map((t) => ({
+                            name: t.name,
+                            days: t.days,
+                            professionalId: t.professionalId,
+                            pay: t.payCents ? centsToInput(t.payCents) : "",
+                          }))}
+                      />
+                    </div>
+                  </details>
+                ))}
+            </div>
+          </Card>
+        ) : null}
+
+        {agency ? null : (
         <Card>
           <CardHeader
             title="Dados do app antigo"
@@ -97,6 +147,7 @@ export default async function SettingsPage() {
             Importar backup
           </LinkButton>
         </Card>
+        )}
       </div>
     </>
   );

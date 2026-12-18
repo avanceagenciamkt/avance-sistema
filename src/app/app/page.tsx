@@ -28,6 +28,7 @@ import { dashboard } from "@/server/reports";
 import { salesOfDay } from "@/server/sales";
 import { buttonClass } from "@/ui/button";
 import { Alert, Badge, Card, PageHeader } from "@/ui/surface";
+import { AgencyHome } from "./agency-home";
 import { Delta, StatTile } from "./report-ui";
 
 export const metadata: Metadata = { title: "Início" };
@@ -44,7 +45,9 @@ const ORDER_LABEL: Partial<Record<OrderStatus, string>> = {
 
 /** Resumo do dia e do mês. Cada bloco só aparece para quem tem permissão de ver aquele dado. */
 export default async function HomePage() {
-  const { user, store, role } = await requireStore();
+  const ctx = await requireStore();
+  if (SEGMENT_INFO[ctx.store.segment].flow === "projetos") return <AgencyHome ctx={ctx} />;
+  const { user, store, role } = ctx;
   const today = localDay();
   const month = localMonth();
   const agenda = SEGMENT_INFO[store.segment].flow === "agenda";

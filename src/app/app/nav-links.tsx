@@ -2,8 +2,11 @@
 
 import {
   BarChart3,
+  CalendarClock,
   CalendarDays,
   Ellipsis,
+  FolderKanban,
+  Handshake,
   House,
   Landmark,
   Receipt,
@@ -23,6 +26,9 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   balcao: Receipt,
   agenda: CalendarDays,
   pedidos: ShoppingBag,
+  projetos: FolderKanban,
+  prazos: CalendarClock,
+  crm: Handshake,
   clientes: Users,
   caixa: Wallet,
   painel: BarChart3,

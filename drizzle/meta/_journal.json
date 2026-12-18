@@ -64,6 +64,13 @@
       "when": 1797562802046,
       "tag": "0008_logo_loja",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797564219595,
+      "tag": "0009_agencia",
+      "breakpoints": true
     }
   ]
 }
