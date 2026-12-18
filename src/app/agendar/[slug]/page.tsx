@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { bookingMenu, findBookingStore } from "@/server/booking";
 import { db } from "@/server/db";
+import { PublicShell } from "@/ui/public-shell";
 import { Card, EmptyState } from "@/ui/surface";
-import { BookingShell } from "../shell";
 import { BookingFlow } from "./booking-flow";
 
 export async function generateMetadata({ params }: PageProps<"/agendar/[slug]">): Promise<Metadata> {
@@ -19,7 +19,7 @@ export default async function BookingPage({ params }: PageProps<"/agendar/[slug]
   const menu = await bookingMenu(db, store.id);
 
   return (
-    <BookingShell store={store}>
+    <PublicShell store={store} label="Agendamento online">
       {menu.services.length && (menu.professionals.length || !menu.hasTeam) ? (
         <BookingFlow
           slug={store.settings.slug}
@@ -32,6 +32,6 @@ export default async function BookingPage({ params }: PageProps<"/agendar/[slug]
           <EmptyState title="Sem horários pela internet no momento">Fale direto com a loja para marcar.</EmptyState>
         </Card>
       )}
-    </BookingShell>
+    </PublicShell>
   );
 }

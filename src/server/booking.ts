@@ -1,6 +1,5 @@
 import "server-only";
-import { createHash, randomBytes } from "node:crypto";
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, lt, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import {
   DEFAULT_HOURS,
@@ -16,8 +15,7 @@ import {
 } from "@/lib/booking";
 import { addDays, dayRange, isDay, localDateTime, localDay } from "@/lib/dates";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
-import { SEGMENT_INFO } from "@/lib/segments";
-import { searchKey, titleCaseName } from "@/lib/text";
+import { SEGMENT_INFO, type Flow } from "@/lib/segments";
 import { BLOCKING, lockStore } from "@/server/agenda";
 import { audit } from "@/server/audit";
 import type { Db } from "@/server/db/client";
@@ -27,20 +25,18 @@ import {
   bookingSettings,
   customers,
   professionals,
-  rateLimit,
   services,
   stores,
   type BookingSettings,
 } from "@/server/db/schema";
 import { assertCan, isUniqueViolation, RuleError, type Actor } from "@/server/errors";
+import { contactFields, customerFromLink, hash, hitLimit, newToken } from "@/server/public-link";
 
 type Reader = Pick<Db, "select">;
 
 /** Horários futuros que um mesmo telefone pode ter em aberto pelo link. */
 export const MAX_OPEN_PER_PHONE = 3;
 const MAX_PER_IP_HOUR = 10;
-
-const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 
 /* ---------------------------------------------------------------------------
  * Ajustes (dono)
@@ -61,6 +57,12 @@ export async function getBookingConfig(db: Reader, store: { id: string; name: st
     maxDays: 30,
     autoConfirm: true,
     contactPhone: null,
+    pickup: true,
+    delivery: false,
+    deliveryFeeCents: 0,
+    deliveryArea: null,
+    minOrderCents: 0,
+    maxPerSlot: null,
   };
 }
 
@@ -79,7 +81,8 @@ const dayHours = z
     "O intervalo precisa ficar dentro do expediente.",
   );
 
-const settingsSchema = z.object({
+/** Parte dos ajustes comum ao agendamento e aos pedidos online. */
+export const linkSettingsSchema = z.object({
   enabled: z.boolean(),
   slug: z
     .string()
@@ -97,6 +100,9 @@ const settingsSchema = z.object({
     .string()
     .transform((v) => normalizePhone(v))
     .refine((v) => v === null || isValidPhone(v), "WhatsApp da loja inválido. Use DDD + número."),
+});
+
+const settingsSchema = linkSettingsSchema.extend({
   /** Serviços que aparecem no link. */
   serviceIds: z.array(z.string()).max(200),
   /** Dias da semana em que cada profissional atende pelo link. */
@@ -200,7 +206,7 @@ export async function removeClosure(db: Db, actor: Actor, id: string) {
  * ------------------------------------------------------------------------- */
 
 /** Loja com o link ligado. Suspensa, desligada ou inexistente: null, sem dizer qual dos casos. */
-export async function findBookingStore(db: Reader, slug: string) {
+export async function findBookingStore(db: Reader, slug: string, flow: Flow = "agenda") {
   if (!slug || slug.length > 40) return null;
   const [row] = await db
     .select({
@@ -214,7 +220,7 @@ export async function findBookingStore(db: Reader, slug: string) {
     .from(bookingSettings)
     .innerJoin(stores, eq(stores.id, bookingSettings.storeId))
     .where(and(eq(bookingSettings.slug, slug.toLowerCase()), eq(bookingSettings.enabled, true), eq(stores.status, "active")));
-  if (!row || SEGMENT_INFO[row.segment].flow !== "agenda") return null;
+  if (!row || SEGMENT_INFO[row.segment].flow !== flow) return null;
   return row;
 }
 
@@ -348,37 +354,10 @@ const bookingSchema = z.object({
   professionalId: z.string().min(1).nullable(),
   day: z.string().refine(isDay, "Escolha o dia."),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Escolha o horário."),
-  name: z.string().trim().min(2, "Informe o seu nome.").max(80, "Use no máximo 80 letras no nome."),
-  phone: z
-    .string()
-    .transform((v) => normalizePhone(v) ?? "")
-    .refine(isValidPhone, "Informe o WhatsApp com DDD, ex.: (11) 98765-4321."),
-  notes: z
-    .string()
-    .optional()
-    .transform((v) => v?.trim() || null)
-    .refine((v) => v === null || v.length <= 200, "Use no máximo 200 letras na observação."),
+  ...contactFields,
 });
 
 export type OnlineBookingInput = z.input<typeof bookingSchema>;
-
-/** Conta tentativas por chave numa janela de tempo. Guardado no banco para valer em todos os servidores. */
-async function hitLimit(db: Db, key: string, max: number, windowMs: number, now: Date) {
-  const t = now.getTime();
-  const expired = sql`${rateLimit.lastRequest} < ${t - windowMs}`;
-  const [row] = await db
-    .insert(rateLimit)
-    .values({ id: crypto.randomUUID(), key, count: 1, lastRequest: t })
-    .onConflictDoUpdate({
-      target: rateLimit.key,
-      set: {
-        count: sql`case when ${expired} then 1 else ${rateLimit.count} + 1 end`,
-        lastRequest: sql`case when ${expired} then ${t} else ${rateLimit.lastRequest} end`,
-      },
-    })
-    .returning({ count: rateLimit.count });
-  return row.count > max;
-}
 
 /**
  * Agendamento feito pelo próprio cliente, sem login. O horário é conferido de novo aqui, com a
@@ -419,17 +398,7 @@ export async function createOnlineBooking(
       .sort((a, b) => (opening.load.get(a.professionalId) ?? 0) - (opening.load.get(b.professionalId) ?? 0));
     if (!slot) throw new RuleError("Este horário acabou de ser ocupado. Escolha outro.");
 
-    const name = titleCaseName(data.name);
-    const samePhone = and(eq(customers.storeId, store.id), eq(customers.phone, data.phone), isNull(customers.deletedAt));
-    let [customer] = await tx.select({ id: customers.id, name: customers.name }).from(customers).where(samePhone);
-    if (!customer) {
-      // Se a equipe cadastrar o mesmo telefone neste instante, aproveita o cadastro dela.
-      await tx
-        .insert(customers)
-        .values({ storeId: store.id, name, searchName: searchKey(name), phone: data.phone })
-        .onConflictDoNothing();
-      [customer] = await tx.select({ id: customers.id, name: customers.name }).from(customers).where(samePhone);
-    }
+    const { customer, note } = await customerFromLink(tx, store.id, data);
     const [open] = await tx
       .select({ n: count() })
       .from(appointments)
@@ -446,10 +415,8 @@ export async function createOnlineBooking(
       throw new RuleError(`Este telefone já tem ${MAX_OPEN_PER_PHONE} horários marcados. Para marcar mais, fale com a loja.`);
     }
 
-    // O cadastro da loja não muda pelo link; a diferença de nome fica anotada para a equipe conferir.
-    const informed = searchKey(customer.name) === searchKey(name) ? null : `Nome informado no link: ${name}`;
     const startsAt = localDateTime(data.day, data.time);
-    const token = randomBytes(24).toString("base64url");
+    const token = newToken();
     const [row] = await tx
       .insert(appointments)
       .values({
@@ -461,7 +428,7 @@ export async function createOnlineBooking(
         priceCents: service.priceCents,
         startsAt,
         endsAt: new Date(startsAt.getTime() + durationMin * 60_000),
-        notes: [data.notes, informed].filter(Boolean).join("\n") || null,
+        notes: [data.notes, note].filter(Boolean).join("\n") || null,
         source: "online",
         awaitingApproval: !store.settings.autoConfirm,
         publicTokenHash: hash(token),
@@ -502,6 +469,7 @@ export async function cancelOnlineBooking(db: Db, storeId: string, token: string
       entityId: a.id,
       data: { startsAt: a.startsAt.toISOString(), service: a.serviceName },
     });
+    return a.id;
   });
 }
 

@@ -199,11 +199,58 @@ export const services = pgTable(
     active: boolean("active").notNull().default(true),
     /** Aparece no link público de agendamento. */
     onlineBooking: boolean("online_booking").notNull().default(true),
+    /** Texto curto do cardápio: o que acompanha, quantas pessoas serve. */
+    description: text("description"),
+    /** Dia em que acabou: some dos pedidos online para aquele dia. */
+    soldOutOn: date("sold_out_on"),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [index("services_store_idx").on(t.storeId, t.active, t.sortOrder)],
+);
+
+/** Foto de cada produto do cardápio, separada para as listas não carregarem imagem. */
+export const productPhotos = pgTable(
+  "product_photos",
+  {
+    /** Faz parte do endereço público (/foto/<id>) e muda a cada troca. */
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    serviceId: text("service_id")
+      .notNull()
+      .unique()
+      .references(() => services.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    /** Imagem em base64. */
+    data: text("data").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("product_photos_store_idx").on(t.storeId)],
+);
+
+/**
+ * Aparelhos que recebem avisos. Presos à sessão: saiu da conta, trocou a senha ou perdeu o acesso,
+ * o aparelho deixa de receber.
+ */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => session.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId), index("push_subscriptions_session_idx").on(t.sessionId)],
 );
 
 /* ---------------------------------------------------------------------------
@@ -454,13 +501,13 @@ export const appointments = pgTable(
 
 export type Appointment = typeof appointments.$inferSelect;
 
-/** Link público de agendamento: uma linha por loja que já configurou. */
+/** Link público (agendamento ou pedidos, conforme o tipo da loja): uma linha por loja que já configurou. */
 export const bookingSettings = pgTable("booking_settings", {
   storeId: text("store_id")
     .primaryKey()
     .references(() => stores.id, { onDelete: "cascade" }),
   enabled: boolean("enabled").notNull().default(false),
-  /** Endereço: /agendar/<slug> */
+  /** Endereço: /agendar/<slug> ou /pedir/<slug> */
   slug: text("slug").notNull().unique(),
   hours: jsonb("hours").$type<WeekHours>().notNull(),
   /** De quantos em quantos minutos começam os horários oferecidos. */
@@ -471,6 +518,15 @@ export const bookingSettings = pgTable("booking_settings", {
   autoConfirm: boolean("auto_confirm").notNull().default(true),
   /** WhatsApp da loja mostrado ao cliente (só dígitos). */
   contactPhone: text("contact_phone"),
+  /* Só para lojas de pedidos. */
+  pickup: boolean("pickup").notNull().default(true),
+  delivery: boolean("delivery").notNull().default(false),
+  deliveryFeeCents: integer("delivery_fee_cents").notNull().default(0),
+  /** Onde a loja entrega, em texto livre. */
+  deliveryArea: text("delivery_area"),
+  minOrderCents: integer("min_order_cents").notNull().default(0),
+  /** Quantos pedidos cabem em cada horário; vazio: sem limite. */
+  maxPerSlot: integer("max_per_slot"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -522,6 +578,12 @@ export const orders = pgTable(
     notes: text("notes"),
     saleId: text("sale_id").references(() => sales.id, { onDelete: "set null" }),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    /** "online": feito pelo próprio cliente no link da loja. */
+    source: text("source", { enum: ["staff", "online"] }).notNull().default("staff"),
+    /** Pedido do link esperando a loja aceitar. */
+    awaitingApproval: boolean("awaiting_approval").notNull().default(false),
+    /** Código da página do cliente; só o hash fica guardado. */
+    publicTokenHash: text("public_token_hash").unique(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

@@ -2,24 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
-import { availabilityAction, bookAction, type OpenDay } from "@/app/actions/agendar";
-import { WEEKDAYS, weekdayOf } from "@/lib/booking";
+import { availabilityAction, bookAction } from "@/app/actions/agendar";
 import { cn } from "@/lib/cn";
 import { formatLongDay } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { Button } from "@/ui/button";
+import { DayTimePicker, option, type OpenDay } from "@/ui/day-time-picker";
 import { TextAreaField, TextField } from "@/ui/field";
 import { Alert } from "@/ui/surface";
 
 type Service = { id: string; name: string; priceCents: number; durationMin: number };
 
 const ANY = "";
-const PERIODS = [
-  { label: "Manhã", from: "00:00", to: "12:00" },
-  { label: "Tarde", from: "12:00", to: "18:00" },
-  { label: "Noite", from: "18:00", to: "24:00" },
-];
-
 function Step({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
@@ -28,12 +22,6 @@ function Step({ title, children }: { title: string; children: ReactNode }) {
     </section>
   );
 }
-
-const option = (active: boolean) =>
-  cn(
-    "rounded-md border transition-colors duration-100",
-    active ? "border-accent bg-accent-soft ring-1 ring-accent" : "border-border-strong bg-surface hover:bg-surface-2",
-  );
 
 /** Serviço → profissional → dia → horário → dados. Cada passo aparece quando o anterior é respondido. */
 export function BookingFlow({
@@ -63,7 +51,6 @@ export function BookingFlow({
     if (time) details.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [time]);
   const service = services.find((s) => s.id === serviceId);
-  const times = days?.find((d) => d.day === day)?.times ?? [];
 
   async function load(nextService: string, nextPro: string, keepDay?: string) {
     const n = ++request.current;
@@ -163,55 +150,19 @@ export function BookingFlow({
           ) : !day ? (
             <Alert>Nenhum horário livre{pro ? " com este profissional" : ""} nos próximos dias.</Alert>
           ) : (
-            <>
-              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-3">
-                {days!.map((d) => (
-                  <button
-                    key={d.day}
-                    type="button"
-                    disabled={!d.times.length}
-                    aria-pressed={d.day === day}
-                    aria-label={formatLongDay(d.day)}
-                    onClick={() => {
-                      setDay(d.day);
-                      setTime(undefined);
-                    }}
-                    className={cn(option(d.day === day), "flex w-16 shrink-0 flex-col items-center py-2 disabled:opacity-40")}
-                  >
-                    <span className="text-xs text-text-2">{WEEKDAYS[weekdayOf(d.day)].slice(0, 3)}</span>
-                    <span className="tabular text-lg font-semibold leading-tight">{d.day.slice(8)}</span>
-                    <span className="tabular text-xs text-text-2">/{d.day.slice(5, 7)}</span>
-                  </button>
-                ))}
-              </div>
-              <p className="mb-3 mt-1 font-medium">{formatLongDay(day)}</p>
-              <div className="flex flex-col gap-4">
-                {PERIODS.map((p) => {
-                  const list = times.filter((t) => t >= p.from && t < p.to);
-                  return list.length ? (
-                    <div key={p.label}>
-                      <p className="mb-2 text-sm text-text-2">{p.label}</p>
-                      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                        {list.map((t) => (
-                          <button
-                            key={t}
-                            type="button"
-                            aria-pressed={t === time}
-                            onClick={() => {
-                              setTime(t);
-                              setError(undefined);
-                            }}
-                            className={cn(option(t === time), "tabular h-11 text-center font-medium")}
-                          >
-                            {t}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null;
-                })}
-              </div>
-            </>
+            <DayTimePicker
+              days={days!}
+              day={day}
+              time={time}
+              onDay={(d) => {
+                setDay(d);
+                setTime(undefined);
+              }}
+              onTime={(t) => {
+                setTime(t);
+                setError(undefined);
+              }}
+            />
           )}
         </Step>
       ) : null}

@@ -5,13 +5,14 @@ import { formatBRL } from "@/lib/money";
 import { SEGMENT_INFO } from "@/lib/segments";
 import { appointmentsOfDay } from "@/server/agenda";
 import { phoneFor } from "@/server/auth/actor";
-import { onlineInbox } from "@/server/booking";
+import { getBookingConfig, onlineInbox } from "@/server/booking";
 import { can } from "@/server/auth/permissions";
 import { requireStore } from "@/server/auth/session";
 import { listServices } from "@/server/catalog";
 import { db } from "@/server/db";
 import { listProfessionals } from "@/server/team";
 import { PageHeader } from "@/ui/surface";
+import { AlertPrompt } from "../alerts";
 import { DayNav } from "../day-nav";
 import { AgendaBoard, type Appt } from "./board";
 import { OnlineInbox } from "./online-inbox";
@@ -25,11 +26,12 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app/agend
   const today = localDay();
   const day = isDay(sp.dia) ? sp.dia : today;
 
-  const [rows, team, services, inbox] = await Promise.all([
+  const [rows, team, services, inbox, booking] = await Promise.all([
     appointmentsOfDay(db, store.id, day),
     listProfessionals(db, store.id),
     listServices(db, store.id),
     onlineInbox(db, store.id),
+    getBookingConfig(db, store),
   ]);
   const canViewPhone = can(role, "customers.viewPhone");
   const appts: Appt[] = rows.map((r) => ({
@@ -68,6 +70,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app/agend
           can(role, "reports.view") ? ` · ${formatBRL(expected)} previstos` : ""
         }`}
       />
+      {booking.enabled ? <AlertPrompt what="horário" /> : null}
       {inbox.length ? (
         <OnlineInbox
           storeName={store.name}

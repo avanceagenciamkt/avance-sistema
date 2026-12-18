@@ -3,6 +3,7 @@ import { SEGMENT_INFO } from "@/lib/segments";
 import { roleLabel } from "@/server/auth/permissions";
 import { requireStore } from "@/server/auth/session";
 import { Card, CardHeader, PageHeader } from "@/ui/surface";
+import { AlertSettings } from "../alerts";
 import { EmailForm, NameForm, PasswordForm } from "./account-forms";
 
 export const metadata: Metadata = { title: "Minha conta" };
@@ -18,6 +19,15 @@ export default async function AccountPage() {
         description={`${roleLabel(role, agency)} em ${store.name}. Seus dados valem para todas as lojas em que você tem acesso.`}
       />
       <div className="flex max-w-2xl flex-col gap-6">
+        {agency ? null : (
+          <Card>
+            <CardHeader
+              title="Avisos neste aparelho"
+              description="Notificação com som quando um cliente pedir, marcar ou cancelar pelo link. Ligue em cada celular e computador que deve avisar. Ao sair da conta, o aparelho para de receber."
+            />
+            <AlertSettings />
+          </Card>
+        )}
         <Card>
           <CardHeader title="Nome" />
           <NameForm name={user.name} />

@@ -1,15 +1,16 @@
 import { CalendarPlus, MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cancelBookingAction } from "@/app/actions/agendar";
 import { formatLongDay, formatTime, localDay } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { whatsappLink } from "@/lib/phone";
 import { findBookingStore, findOnlineBooking } from "@/server/booking";
 import { db } from "@/server/db";
 import { buttonClass, LinkButton } from "@/ui/button";
+import { CancelOnline } from "@/ui/cancel-online";
+import { PublicShell } from "@/ui/public-shell";
 import { Alert, Card } from "@/ui/surface";
-import { BookingShell } from "../../../shell";
-import { CancelBooking } from "./cancel-booking";
 
 export const metadata: Metadata = { title: { absolute: "Seu horário" }, robots: { index: false } };
 
@@ -41,7 +42,7 @@ export default async function MyBookingPage({ params }: PageProps<"/agendar/[slu
   })}`;
 
   return (
-    <BookingShell store={store}>
+    <PublicShell store={store} label="Agendamento online">
       <h1 className="mb-4 text-2xl font-semibold tracking-tight">{state.title}</h1>
       <div className="flex flex-col gap-4">
         <Alert tone={state.tone}>{state.text}</Alert>
@@ -82,8 +83,14 @@ export default async function MyBookingPage({ params }: PageProps<"/agendar/[slu
             </a>
           ) : null}
         </div>
-        {open ? <CancelBooking slug={store.settings.slug} token={token} /> : null}
+        {open ? (
+          <CancelOnline
+            label="Cancelar horário"
+            question="Cancelar mesmo? O horário fica livre para outra pessoa."
+            action={cancelBookingAction.bind(null, store.settings.slug, token)}
+          />
+        ) : null}
       </div>
-    </BookingShell>
+    </PublicShell>
   );
 }

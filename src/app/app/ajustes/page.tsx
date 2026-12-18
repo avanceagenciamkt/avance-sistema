@@ -30,7 +30,7 @@ export default async function SettingsPage() {
   const flow = SEGMENT_INFO[store.segment].flow;
   const agenda = flow === "agenda";
   const agency = flow === "projetos";
-  const booking = agenda ? await getBookingConfig(db, store) : null;
+  const booking = agency ? null : await getBookingConfig(db, store);
   const templates = agency ? await listServiceSteps(db, store.id) : [];
 
   return (
@@ -44,18 +44,22 @@ export default async function SettingsPage() {
           />
           <AppearanceForm storeName={store.name} accentColor={store.accentColor} logo={store.logo} />
         </Card>
-        {agenda ? (
+        {booking ? (
           <Card>
             <CardHeader
-              title="Agendamento online"
+              title={agenda ? "Agendamento online" : "Pedidos online"}
               description={
-                booking?.enabled
-                  ? `No ar em /agendar/${booking.slug}. O cliente marca sozinho e cai na sua Agenda.`
-                  : "Um link para o cliente marcar sozinho, sem ligar nem mandar mensagem. Está desligado."
+                agenda
+                  ? booking.enabled
+                    ? `No ar em /agendar/${booking.slug}. O cliente marca sozinho e cai na sua Agenda.`
+                    : "Um link para o cliente marcar sozinho, sem ligar nem mandar mensagem. Está desligado."
+                  : booking.enabled
+                    ? `No ar em /pedir/${booking.slug}. O cliente pede sozinho e cai em Pedidos.`
+                    : "Um link com o cardápio para o cliente pedir sozinho. Está desligado."
               }
             />
-            <LinkButton href="/app/ajustes/agendamento" variant="secondary">
-              {booking?.enabled ? "Ver link e horários" : "Configurar"}
+            <LinkButton href={agenda ? "/app/ajustes/agendamento" : "/app/ajustes/pedidos-online"} variant="secondary">
+              {booking.enabled ? "Ver link e horários" : "Configurar"}
             </LinkButton>
           </Card>
         ) : null}

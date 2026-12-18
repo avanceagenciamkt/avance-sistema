@@ -92,6 +92,20 @@
       "when": 1797629810303,
       "tag": "0012_agendamento_online",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797630905795,
+      "tag": "0013_pedidos_online",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797632184008,
+      "tag": "0014_fotos_e_avisos",
+      "breakpoints": true
     }
   ]
 }

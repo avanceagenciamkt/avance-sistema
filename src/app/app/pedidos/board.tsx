@@ -4,6 +4,7 @@ import { Bike, MessageCircle, ShoppingBag, Stamp } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { completeOrderAction, setOrderStatusAction } from "@/app/actions/pedidos";
+import { acceptOrderAction } from "@/app/actions/pedidos-online";
 import { cn } from "@/lib/cn";
 import { formatBRL } from "@/lib/money";
 import { whatsappLink } from "@/lib/phone";
@@ -26,6 +27,10 @@ export type OrderCard = {
   totalCents: number;
   status: OrderStatus;
   notes: string | null;
+  /** Feito pelo cliente no link da loja. */
+  online: boolean;
+  /** Do link, esperando a loja aceitar. */
+  awaiting: boolean;
   items: Array<{ description: string; quantity: number }>;
 };
 
@@ -60,6 +65,15 @@ export function OrdersBoard({
   const [pending, start] = useTransition();
   const selected = orders.find((o) => o.id === selectedId) ?? null;
   const canceled = orders.filter((o) => o.status === "canceled").length;
+
+  function accept(o: OrderCard) {
+    setError(undefined);
+    start(async () => {
+      const r = await acceptOrderAction(o.id);
+      if (!r.ok) return setError(r.error);
+      setNotice(`Pedido de ${o.customerName} aceito.`);
+    });
+  }
 
   function advance(o: OrderCard) {
     const step = ADVANCE[o.status];
@@ -110,6 +124,11 @@ export function OrdersBoard({
                         </Badge>
                       </div>
                       <p className="mt-1 truncate font-medium">{o.customerName}</p>
+                      {o.awaiting ? (
+                        <p className="mt-1">
+                          <Badge tone="warning">A aceitar</Badge>
+                        </p>
+                      ) : null}
                       <ul className="mt-2 text-sm text-text-2">
                         {o.items.map((i, n) => (
                           <li key={n} className="truncate">
@@ -119,7 +138,11 @@ export function OrdersBoard({
                       </ul>
                       <p className="tabular mt-2 text-sm font-medium">{formatBRL(o.totalCents)}</p>
                     </button>
-                    {ADVANCE[o.status] ? (
+                    {o.awaiting ? (
+                      <Button size="sm" className="mt-3 w-full" disabled={pending} onClick={() => accept(o)}>
+                        Aceitar pedido
+                      </Button>
+                    ) : ADVANCE[o.status] ? (
                       <Button variant="secondary" size="sm" className="mt-3 w-full" disabled={pending} onClick={() => advance(o)}>
                         {ADVANCE[o.status]!.label}
                       </Button>
@@ -216,6 +239,7 @@ function OrderDetails({
           )}
           {o.fulfillment === "delivery" ? `Entrega: ${o.address}` : "Retirada na loja"}
         </div>
+        {o.online ? <p className="text-sm text-text-2">Pedido feito pelo cliente no link.</p> : null}
         <ul className="flex flex-col gap-1 border-y border-border py-3 text-[15px]">
           {o.items.map((i, n) => (
             <li key={n}>

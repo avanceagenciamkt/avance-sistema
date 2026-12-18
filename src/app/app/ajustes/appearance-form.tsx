@@ -5,6 +5,7 @@ import { useActionState, useEffect, useRef, useState, type CSSProperties } from 
 import { saveAppearanceAction } from "@/app/actions/ajustes";
 import { cn } from "@/lib/cn";
 import { accentVars, accessibleAccent } from "@/lib/color";
+import { shrinkImage } from "@/lib/image";
 import { Button } from "@/ui/button";
 import { StoreBadge } from "@/ui/store-badge";
 import { Alert } from "@/ui/surface";
@@ -23,23 +24,6 @@ const PRESETS = [
 
 const LOGO_SIZE = 256;
 const LOGO_MAX_CHARS = 200_000;
-
-/** Reduz a imagem no próprio navegador (até 256 px) para não pesar no banco nem na tela. */
-async function shrinkImage(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, LOGO_SIZE / Math.max(bitmap.width, bitmap.height));
-  const w = Math.max(1, Math.round(bitmap.width * scale));
-  const h = Math.max(1, Math.round(bitmap.height * scale));
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("canvas");
-  ctx.drawImage(bitmap, 0, 0, w, h);
-  bitmap.close();
-  // WebP mantém o fundo transparente e é leve; navegadores sem WebP devolvem PNG.
-  return canvas.toDataURL("image/webp", 0.9);
-}
 
 export function AppearanceForm({
   storeName,
@@ -85,7 +69,7 @@ export function AppearanceForm({
       return;
     }
     try {
-      const url = await shrinkImage(file);
+      const url = await shrinkImage(file, { maxSize: LOGO_SIZE, quality: 0.9 });
       if (url.length > LOGO_MAX_CHARS) {
         setLogoError("A imagem ficou grande demais. Tente uma versão mais simples da logo.");
         return;

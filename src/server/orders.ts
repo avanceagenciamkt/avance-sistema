@@ -103,7 +103,8 @@ export async function setOrderStatus(db: Db, actor: Actor, id: string, status: "
     if (status !== "canceled" && NEXT_STATUS[o.status] !== status) {
       throw new RuleError("O pedido mudou de situação. Recarregue a tela.");
     }
-    const [row] = await tx.update(orders).set({ status }).where(eq(orders.id, id)).returning();
+    // Mexer no pedido (preparar ou cancelar) já responde ao cliente do link.
+    const [row] = await tx.update(orders).set({ status, awaitingApproval: false }).where(eq(orders.id, id)).returning();
     if (status === "canceled") {
       await audit(tx, {
         storeId: actor.storeId,
@@ -159,7 +160,7 @@ export async function completeOrder(
       paymentMethod: r.data.paymentMethod,
       giveStamp: r.data.giveStamp,
     });
-    await tx.update(orders).set({ status: "done", saleId: sale.saleId }).where(eq(orders.id, id));
+    await tx.update(orders).set({ status: "done", awaitingApproval: false, saleId: sale.saleId }).where(eq(orders.id, id));
     return sale;
   });
 }

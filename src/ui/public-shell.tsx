@@ -4,11 +4,13 @@ import { AvanceSignature } from "@/ui/brand";
 import { StoreBadge } from "@/ui/store-badge";
 
 /** Página pública com a cara da loja: logo, nome e cor. */
-export function BookingShell({
+export function PublicShell({
   store,
+  label,
   children,
 }: {
   store: { name: string; logo: string | null; accentColor: string };
+  label: string;
   children: ReactNode;
 }) {
   return (
@@ -18,7 +20,7 @@ export function BookingShell({
           <StoreBadge name={store.name} logo={store.logo} className="size-11 text-lg" />
           <div className="min-w-0">
             <p className="truncate text-lg font-semibold leading-tight">{store.name}</p>
-            <p className="text-sm text-text-2">Agendamento online</p>
+            <p className="text-sm text-text-2">{label}</p>
           </div>
         </div>
       </header>

@@ -24,6 +24,7 @@ import { getOpenSession } from "@/server/cash";
 import { db } from "@/server/db";
 import type { AppointmentStatus, OrderStatus } from "@/server/db/schema";
 import { monthResult } from "@/server/finance";
+import { countOrdersAwaiting } from "@/server/online-orders";
 import { ordersOfDay } from "@/server/orders";
 import { dashboard } from "@/server/reports";
 import { salesOfDay } from "@/server/sales";
@@ -63,7 +64,7 @@ export default async function HomePage() {
     agenda ? null : ordersOfDay(db, store.id, today),
     seeTotals ? dashboard(db, store.id, month, { loyaltyTotal: store.loyaltyTotal }) : null,
     seeFinance ? monthResult(db, store.id, month, today) : null,
-    agenda ? countAwaiting(db, store.id) : 0,
+    agenda ? countAwaiting(db, store.id) : countOrdersAwaiting(db, store.id),
   ]);
 
   const nextAppts = (appts ?? []).filter(
@@ -134,9 +135,9 @@ export default async function HomePage() {
         {awaiting ? (
           <div className="mb-4">
             <Alert tone="warning">
-              {awaiting === 1 ? "1 pedido de horário esperando" : `${awaiting} pedidos de horário esperando`} a sua resposta.{" "}
-              <Link href="/app/agenda" className="font-medium underline underline-offset-2">
-                Responder na Agenda
+              {awaiting} {awaiting === 1 ? "pedido" : "pedidos"} {agenda ? "de horário " : "pelo link "}esperando a sua resposta.{" "}
+              <Link href={agenda ? "/app/agenda" : "/app/pedidos"} className="font-medium underline underline-offset-2">
+                {agenda ? "Responder na Agenda" : "Responder em Pedidos"}
               </Link>
             </Alert>
           </div>
