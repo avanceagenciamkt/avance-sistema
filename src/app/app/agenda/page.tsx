@@ -4,6 +4,8 @@ import { addDays, formatLongDay, isDay, localDay, localTime, minutesOfDay } from
 import { formatBRL } from "@/lib/money";
 import { SEGMENT_INFO } from "@/lib/segments";
 import { appointmentsOfDay } from "@/server/agenda";
+import { phoneFor } from "@/server/auth/actor";
+import { onlineInbox } from "@/server/booking";
 import { can } from "@/server/auth/permissions";
 import { requireStore } from "@/server/auth/session";
 import { listServices } from "@/server/catalog";
@@ -12,6 +14,7 @@ import { listProfessionals } from "@/server/team";
 import { PageHeader } from "@/ui/surface";
 import { DayNav } from "../day-nav";
 import { AgendaBoard, type Appt } from "./board";
+import { OnlineInbox } from "./online-inbox";
 
 export const metadata: Metadata = { title: "Agenda" };
 
@@ -22,10 +25,11 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app/agend
   const today = localDay();
   const day = isDay(sp.dia) ? sp.dia : today;
 
-  const [rows, team, services] = await Promise.all([
+  const [rows, team, services, inbox] = await Promise.all([
     appointmentsOfDay(db, store.id, day),
     listProfessionals(db, store.id),
     listServices(db, store.id),
+    onlineInbox(db, store.id),
   ]);
   const canViewPhone = can(role, "customers.viewPhone");
   const appts: Appt[] = rows.map((r) => ({
@@ -50,6 +54,8 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app/agend
     ),
     status: r.appointment.status,
     notes: r.appointment.notes,
+    online: r.appointment.source === "online",
+    awaiting: r.appointment.awaitingApproval,
   }));
   const active = appts.filter((a) => a.status !== "canceled" && a.status !== "no_show");
   const expected = active.reduce((n, a) => n + a.priceCents, 0);
@@ -62,6 +68,23 @@ export default async function AgendaPage({ searchParams }: PageProps<"/app/agend
           can(role, "reports.view") ? ` · ${formatBRL(expected)} previstos` : ""
         }`}
       />
+      {inbox.length ? (
+        <OnlineInbox
+          storeName={store.name}
+          items={inbox.map((r) => {
+            const itemDay = localDay(r.appointment.startsAt);
+            return {
+              id: r.appointment.id,
+              day: itemDay,
+              when: `${formatLongDay(itemDay).toLowerCase()} às ${localTime(r.appointment.startsAt)}`,
+              customerName: r.customerName,
+              customerPhone: phoneFor(role, r.customerPhone),
+              detail: `${r.appointment.serviceName}${r.professionalName ? ` com ${r.professionalName}` : ""}`,
+              state: r.appointment.awaitingApproval ? "awaiting" : r.appointment.status === "canceled" ? "canceled" : "open",
+            };
+          })}
+        />
+      ) : null}
       <div className="mb-4">
         <DayNav
           basePath="/app/agenda"

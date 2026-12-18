@@ -3,6 +3,7 @@ import { formatDate } from "@/lib/dates";
 import { centsToInput } from "@/lib/money";
 import { SEGMENT_INFO } from "@/lib/segments";
 import { requireStore } from "@/server/auth/session";
+import { getBookingConfig } from "@/server/booking";
 import { listServices } from "@/server/catalog";
 import { db } from "@/server/db";
 import { LinkButton } from "@/ui/button";
@@ -29,6 +30,7 @@ export default async function SettingsPage() {
   const flow = SEGMENT_INFO[store.segment].flow;
   const agenda = flow === "agenda";
   const agency = flow === "projetos";
+  const booking = agenda ? await getBookingConfig(db, store) : null;
   const templates = agency ? await listServiceSteps(db, store.id) : [];
 
   return (
@@ -42,6 +44,22 @@ export default async function SettingsPage() {
           />
           <AppearanceForm storeName={store.name} accentColor={store.accentColor} logo={store.logo} />
         </Card>
+        {agenda ? (
+          <Card>
+            <CardHeader
+              title="Agendamento online"
+              description={
+                booking?.enabled
+                  ? `No ar em /agendar/${booking.slug}. O cliente marca sozinho e cai na sua Agenda.`
+                  : "Um link para o cliente marcar sozinho, sem ligar nem mandar mensagem. Está desligado."
+              }
+            />
+            <LinkButton href="/app/ajustes/agendamento" variant="secondary">
+              {booking?.enabled ? "Ver link e horários" : "Configurar"}
+            </LinkButton>
+          </Card>
+        ) : null}
+
         <Card>
           <CardHeader
             title="Equipe e acessos"

@@ -17,7 +17,7 @@ import { assertCan, RuleError, type Actor } from "@/server/errors";
 import { insertSale, type SaleResult, type Tx } from "@/server/sales";
 
 /** Status que ocupam o horário (cancelado e falta liberam). */
-const BLOCKING: AppointmentStatus[] = ["scheduled", "confirmed", "done"];
+export const BLOCKING: AppointmentStatus[] = ["scheduled", "confirmed", "done"];
 const OPEN: AppointmentStatus[] = ["scheduled", "confirmed"];
 
 const appointmentSchema = z.object({
@@ -49,7 +49,7 @@ function parse(input: AppointmentInput) {
 }
 
 /** Trava a loja durante a gravação: dois agendamentos simultâneos não passam pelo mesmo horário. */
-async function lockStore(tx: Tx, storeId: string) {
+export async function lockStore(tx: Tx, storeId: string) {
   const [s] = await tx.select({ id: stores.id }).from(stores).where(eq(stores.id, storeId)).for("update");
   if (!s) throw new RuleError("Loja não encontrada.");
 }
@@ -165,6 +165,8 @@ export async function updateAppointment(db: Db, actor: Actor, id: string, input:
         notes: data.notes,
         // Mudou o horário: precisa confirmar de novo com o cliente.
         status: moved ? "scheduled" : current.status,
+        // A loja mexeu no horário: já respondeu ao pedido feito pelo link.
+        awaitingApproval: false,
       })
       .where(eq(appointments.id, id))
       .returning();
@@ -192,7 +194,7 @@ export async function setAppointmentStatus(
     if (status === "no_show" && a.startsAt.getTime() > Date.now()) {
       throw new RuleError("Só dá para marcar falta depois do horário marcado.");
     }
-    const [row] = await tx.update(appointments).set({ status }).where(eq(appointments.id, id)).returning();
+    const [row] = await tx.update(appointments).set({ status, awaitingApproval: false }).where(eq(appointments.id, id)).returning();
     if (status !== "confirmed") {
       await audit(tx, {
         storeId: actor.storeId,
@@ -245,7 +247,7 @@ export async function completeAppointment(
       occurredAt: a.startsAt,
       professionalId: a.professionalId,
     });
-    await tx.update(appointments).set({ status: "done", saleId: sale.saleId }).where(eq(appointments.id, id));
+    await tx.update(appointments).set({ status: "done", saleId: sale.saleId, awaitingApproval: false }).where(eq(appointments.id, id));
     return sale;
   });
 }

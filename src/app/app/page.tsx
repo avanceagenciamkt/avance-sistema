@@ -19,6 +19,7 @@ import { SEGMENT_INFO } from "@/lib/segments";
 import { appointmentsOfDay } from "@/server/agenda";
 import { can } from "@/server/auth/permissions";
 import { requireStore } from "@/server/auth/session";
+import { countAwaiting } from "@/server/booking";
 import { getOpenSession } from "@/server/cash";
 import { db } from "@/server/db";
 import type { AppointmentStatus, OrderStatus } from "@/server/db/schema";
@@ -55,13 +56,14 @@ export default async function HomePage() {
   const seeFinance = can(role, "finance.view");
   const seeCash = can(role, "cash.operate");
 
-  const [day, cash, appts, ords, d, fin] = await Promise.all([
+  const [day, cash, appts, ords, d, fin, awaiting] = await Promise.all([
     salesOfDay(db, store.id, today),
     seeCash ? getOpenSession(db, store.id) : null,
     agenda ? appointmentsOfDay(db, store.id, today) : null,
     agenda ? null : ordersOfDay(db, store.id, today),
     seeTotals ? dashboard(db, store.id, month, { loyaltyTotal: store.loyaltyTotal }) : null,
     seeFinance ? monthResult(db, store.id, month, today) : null,
+    agenda ? countAwaiting(db, store.id) : 0,
   ]);
 
   const nextAppts = (appts ?? []).filter(
@@ -129,6 +131,16 @@ export default async function HomePage() {
 
       {/* Hoje */}
       <Section title="Hoje">
+        {awaiting ? (
+          <div className="mb-4">
+            <Alert tone="warning">
+              {awaiting === 1 ? "1 pedido de horário esperando" : `${awaiting} pedidos de horário esperando`} a sua resposta.{" "}
+              <Link href="/app/agenda" className="font-medium underline underline-offset-2">
+                Responder na Agenda
+              </Link>
+            </Alert>
+          </div>
+        ) : null}
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="grid gap-4 sm:grid-cols-2 lg:col-span-1 lg:grid-cols-1">
             <StatTile

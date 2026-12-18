@@ -12,6 +12,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { WeekHours } from "@/lib/booking";
 
 const id = () =>
   text("id")
@@ -196,6 +197,8 @@ export const services = pgTable(
     priceCents: integer("price_cents").notNull(),
     durationMin: integer("duration_min"),
     active: boolean("active").notNull().default(true),
+    /** Aparece no link público de agendamento. */
+    onlineBooking: boolean("online_booking").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -219,6 +222,8 @@ export const professionals = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     /** Comissão sobre o que o profissional vende, em % inteiro (0 a 100). */
     commissionPercent: integer("commission_percent").notNull().default(0),
+    /** Dias da semana em que atende pelo link público (0 = domingo). Vazio no banco: todos. */
+    bookingDays: jsonb("booking_days").$type<number[]>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -428,17 +433,66 @@ export const appointments = pgTable(
     notes: text("notes"),
     /** Venda gerada ao concluir. */
     saleId: text("sale_id").references(() => sales.id, { onDelete: "set null" }),
+    /** Quem marcou: a equipe ou o próprio cliente, pelo link público. */
+    source: text("source", { enum: ["staff", "online"] })
+      .notNull()
+      .default("staff"),
+    /** Marcado pelo cliente e ainda sem resposta da loja (só quando a loja aprova um a um). */
+    awaitingApproval: boolean("awaiting_approval").notNull().default(false),
+    /** SHA-256 do código que o cliente recebe para ver e cancelar o horário. */
+    publicTokenHash: text("public_token_hash"),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
+    uniqueIndex("appointments_public_token_uq").on(t.publicTokenHash),
     index("appointments_store_starts_idx").on(t.storeId, t.startsAt),
     index("appointments_customer_idx").on(t.customerId, t.startsAt),
   ],
 );
 
 export type Appointment = typeof appointments.$inferSelect;
+
+/** Link público de agendamento: uma linha por loja que já configurou. */
+export const bookingSettings = pgTable("booking_settings", {
+  storeId: text("store_id")
+    .primaryKey()
+    .references(() => stores.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(false),
+  /** Endereço: /agendar/<slug> */
+  slug: text("slug").notNull().unique(),
+  hours: jsonb("hours").$type<WeekHours>().notNull(),
+  /** De quantos em quantos minutos começam os horários oferecidos. */
+  slotMin: integer("slot_min").notNull().default(30),
+  minNoticeMin: integer("min_notice_min").notNull().default(60),
+  maxDays: integer("max_days").notNull().default(30),
+  /** true: entra direto na agenda; false: a loja aprova cada um. */
+  autoConfirm: boolean("auto_confirm").notNull().default(true),
+  /** WhatsApp da loja mostrado ao cliente (só dígitos). */
+  contactPhone: text("contact_phone"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export type BookingSettings = typeof bookingSettings.$inferSelect;
+
+/** Feriados, férias e folgas em que o link não oferece horários. */
+export const bookingClosures = pgTable(
+  "booking_closures",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    /** Vazio: a loja inteira. */
+    professionalId: text("professional_id").references(() => professionals.id, { onDelete: "cascade" }),
+    startDay: date("start_day").notNull(),
+    endDay: date("end_day").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("booking_closures_store_idx").on(t.storeId, t.endDay)],
+);
 
 /* ---------------------------------------------------------------------------
  * Pedidos (assados, marmitas)

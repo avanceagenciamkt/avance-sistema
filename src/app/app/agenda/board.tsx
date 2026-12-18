@@ -38,6 +38,9 @@ export type Appt = {
   endMin: number;
   status: AppointmentStatus;
   notes: string | null;
+  /** Marcado pelo cliente, no link público. */
+  online: boolean;
+  awaiting: boolean;
 };
 
 type Pro = { id: string; name: string };
@@ -50,6 +53,10 @@ const STATUS: Record<AppointmentStatus, { label: string; tone: "info" | "success
   no_show: { label: "Faltou", tone: "danger" },
   canceled: { label: "Cancelado", tone: "warning" },
 };
+
+function statusOf(a: Appt) {
+  return a.awaiting ? { label: "A aprovar", tone: "warning" as const } : STATUS[a.status];
+}
 
 const SLOT = 30;
 const ROW_PX = 40;
@@ -197,7 +204,7 @@ export function AgendaBoard({
                       {a.professionalName ? ` · ${a.professionalName}` : ""}
                     </span>
                   </span>
-                  <Badge tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Badge>
+                  <Badge tone={statusOf(a).tone}>{statusOf(a).label}</Badge>
                 </button>
               </li>
             ))}
@@ -317,7 +324,7 @@ function Grid({
                     onClick={() => onOpen(a)}
                     className={cn(
                       "absolute inset-x-1 z-[1] overflow-hidden rounded-md border-l-4 px-2 py-1 text-left text-sm shadow-card",
-                      a.status === "scheduled" && "border-accent bg-accent-soft",
+                      a.status === "scheduled" && (a.awaiting ? "border-warning bg-warning-soft" : "border-accent bg-accent-soft"),
                       a.status === "confirmed" && "border-success bg-success-soft",
                       a.status === "done" && "border-text-3 bg-surface-2 text-text-2",
                       a.status === "no_show" && "border-danger bg-danger-soft text-danger line-through",
@@ -523,12 +530,18 @@ function AppointmentDetails({
         <dl className="grid grid-cols-[110px_1fr] gap-y-1.5 text-[15px]">
           <dt className="text-text-2">Situação</dt>
           <dd>
-            <Badge tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Badge>
+            <Badge tone={statusOf(a).tone}>{statusOf(a).label}</Badge>
           </dd>
           <dt className="text-text-2">Serviço</dt>
           <dd>
             {a.serviceName} · <span className="tabular">{formatBRL(a.priceCents)}</span>
           </dd>
+          {a.online ? (
+            <>
+              <dt className="text-text-2">Origem</dt>
+              <dd>Marcado pelo cliente, no link</dd>
+            </>
+          ) : null}
           {a.professionalName ? (
             <>
               <dt className="text-text-2">Profissional</dt>
@@ -606,7 +619,7 @@ function AppointmentDetails({
               ) : null}
               {a.status === "scheduled" ? (
                 <Button variant="secondary" onClick={() => act("confirmed", `Horário de ${a.customerName} confirmado.`)} disabled={pending}>
-                  Marcar como confirmado
+                  {a.awaiting ? "Aprovar horário" : "Marcar como confirmado"}
                 </Button>
               ) : null}
               {a.customerPhone ? (
