@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarClock, FolderPlus, Handshake, UserPlus, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarClock, FolderPlus, Handshake, Repeat, UserPlus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LEAD_STAGE_INFO } from "@/lib/agency-labels";
@@ -7,6 +7,7 @@ import { formatBRL } from "@/lib/money";
 import { deadlineMetrics, openSteps, punctuality } from "@/server/agency";
 import { can } from "@/server/auth/permissions";
 import type { StoreContext } from "@/server/auth/session";
+import { billingOverview, syncContracts } from "@/server/contracts";
 import { crmMetrics, followUps } from "@/server/crm";
 import { db } from "@/server/db";
 import { monthResult } from "@/server/finance";
@@ -24,22 +25,27 @@ export async function AgencyHome({ ctx }: { ctx: StoreContext }) {
   const seeTotals = can(role, "reports.view");
   const seeFinance = can(role, "finance.view");
 
-  const [m, queue, crm, calls, d, fin] = await Promise.all([
+  // Gera os meses de contrato que começam agora, para a produção já aparecer na fila.
+  await syncContracts(db, store.id, today);
+  const [m, queue, crm, calls, d, fin, bill] = await Promise.all([
     deadlineMetrics(db, store.id, month, today),
     openSteps(db, store.id, { until: today }),
     crmMetrics(db, store.id, today),
     followUps(db, store.id, today),
     seeTotals ? dashboard(db, store.id, month, { loyaltyTotal: store.loyaltyTotal }) : null,
     seeFinance ? monthResult(db, store.id, month, today) : null,
+    seeTotals ? billingOverview(db, store.id, month, today) : null,
   ]);
+  const lateCharges = bill ? bill.charges.filter((c) => c.status === "late") : [];
   const ready = queue.filter((q) => !q.blocked);
 
   const date = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" }).format(new Date());
   const shortcuts: Array<{ href: string; label: string; icon: LucideIcon; show: boolean }> = [
     { href: "/app/projetos/novo", label: "Novo projeto", icon: FolderPlus, show: can(role, "projects.edit") },
+    { href: "/app/contratos/novo", label: "Novo contrato", icon: Repeat, show: can(role, "contracts.edit") },
     { href: "/app/crm", label: "Novo lead", icon: Handshake, show: can(role, "crm.edit") },
-    { href: "/app/clientes/novo", label: "Novo cliente", icon: UserPlus, show: can(role, "customers.edit") },
     { href: "/app/prazos", label: "Ver prazos", icon: CalendarClock, show: can(role, "projects.edit") },
+    { href: "/app/clientes/novo", label: "Novo cliente", icon: UserPlus, show: can(role, "customers.edit") },
   ];
 
   return (
@@ -49,6 +55,7 @@ export async function AgencyHome({ ctx }: { ctx: StoreContext }) {
       <nav aria-label="Atalhos" className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {shortcuts
           .filter((s) => s.show)
+          .slice(0, 4)
           .map((s) => (
             <Link
               key={s.href}
@@ -70,6 +77,17 @@ export async function AgencyHome({ ctx }: { ctx: StoreContext }) {
               {m.lateSteps === 1 ? "1 etapa atrasada" : `${m.lateSteps} etapas atrasadas`}.{" "}
               <Link href="/app/prazos" className="font-medium underline underline-offset-2">
                 Ver na fila de prazos
+              </Link>
+            </Alert>
+          </div>
+        ) : null}
+        {lateCharges.length ? (
+          <div className="mb-4">
+            <Alert tone="warning">
+              {lateCharges.length === 1 ? "1 mensalidade atrasada" : `${lateCharges.length} mensalidades atrasadas`}, somando{" "}
+              {formatBRL(lateCharges.reduce((n, c) => n + c.priceCents - c.receivedCents, 0))}.{" "}
+              <Link href="/app/contratos" className="font-medium underline underline-offset-2">
+                Ver cobranças
               </Link>
             </Alert>
           </div>
@@ -144,6 +162,21 @@ export async function AgencyHome({ ctx }: { ctx: StoreContext }) {
             hint={seeTotals ? `${formatBRL(crm.pipelineCents)}/mês em negociação` : `${crm.openCount} lead(s) em aberto`}
           />
         </div>
+        {bill && bill.activeCount ? (
+          <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3">
+            <StatTile label="Receita recorrente" value={formatBRL(bill.mrrCents)} hint={`${bill.activeCount} contrato(s) ativo(s)`} />
+            <StatTile label="Mensalidades recebidas" value={formatBRL(bill.receivedCents)} hint={`de ${formatBRL(bill.expectedCents)} no mês`} />
+            <StatTile
+              label="Mensalidades em atraso"
+              value={<span className={bill.overdueCents ? "text-danger" : undefined}>{formatBRL(bill.overdueCents)}</span>}
+              hint={
+                <Link href="/app/contratos" className="font-medium text-accent hover:underline">
+                  Ver cobranças
+                </Link>
+              }
+            />
+          </div>
+        ) : null}
         {fin ? (
           <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3">
             <StatTile label="Despesas do mês" value={formatBRL(fin.expensesCents)} hint={`${formatBRL(fin.paidCents)} já pagos`} />

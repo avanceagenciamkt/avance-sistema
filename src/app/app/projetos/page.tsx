@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { deadlineMetrics, listProjects, punctuality } from "@/server/agency";
 import { can } from "@/server/auth/permissions";
 import { requireStore } from "@/server/auth/session";
+import { syncContracts } from "@/server/contracts";
 import { db } from "@/server/db";
 import { LinkButton } from "@/ui/button";
 import { Badge, Card, EmptyState, PageHeader } from "@/ui/surface";
@@ -30,6 +31,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/app/pro
   const closed = (await searchParams).ver === "encerrados";
   const seeMoney = can(role, "reports.view");
   const today = localDay();
+  await syncContracts(db, store.id, today);
   const [rows, m] = await Promise.all([
     listProjects(db, store.id, { status: closed ? "closed" : "open" }),
     deadlineMetrics(db, store.id, localMonth(), today),
@@ -114,7 +116,10 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/app/pro
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate font-semibold">{p.title}</p>
-                      <p className="truncate text-sm text-text-2">{r.customerName}</p>
+                      <p className="truncate text-sm text-text-2">
+                        {r.customerName}
+                        {p.contractId ? " · mensal" : ""}
+                      </p>
                     </div>
                     <Badge tone={st.tone}>{st.label}</Badge>
                   </div>

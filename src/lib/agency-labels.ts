@@ -33,3 +33,16 @@ export function leadTemperature(score: number): { label: string; tone: "danger" 
   if (score === 2) return { label: "Morno", tone: "warning" };
   return { label: "Frio", tone: "info" };
 }
+
+export const CONTRACT_STATUS = {
+  active: { label: "Ativo", tone: "success" },
+  paused: { label: "Pausado", tone: "warning" },
+  canceled: { label: "Cancelado", tone: "danger" },
+} as const;
+
+export const CHARGE_LABEL = {
+  paid: { label: "Pago", tone: "success" },
+  late: { label: "Atrasado", tone: "danger" },
+  today: { label: "Vence hoje", tone: "warning" },
+  open: { label: "A vencer", tone: "info" },
+} as const;

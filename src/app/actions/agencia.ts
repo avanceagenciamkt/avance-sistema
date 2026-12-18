@@ -30,8 +30,16 @@ import {
   updateLead,
   type LeadInput,
 } from "@/server/crm";
+import {
+  createContract,
+  generateNextCycle,
+  setContractStatus,
+  updateContract,
+  type ContractEditInput,
+  type ContractInput,
+} from "@/server/contracts";
 import { db } from "@/server/db";
-import type { LeadStage, PaymentMethod, StepStatus } from "@/server/db/schema";
+import type { ContractStatus, LeadStage, PaymentMethod, StepStatus } from "@/server/db/schema";
 import { userMessage } from "@/server/errors";
 import type { Permission } from "@/server/auth/permissions";
 import type { Actor } from "@/server/errors";
@@ -123,4 +131,19 @@ export async function convertLeadAction(id: string) {
 }
 export async function deleteLeadAction(id: string) {
   return run("crm.edit", (a) => deleteLead(db, a, id));
+}
+
+/* Contratos recorrentes */
+
+export async function createContractAction(input: ContractInput) {
+  return run("contracts.edit", async (a) => ({ id: (await createContract(db, a, input)).id }));
+}
+export async function updateContractAction(id: string, input: ContractEditInput) {
+  return run("contracts.edit", (a) => updateContract(db, a, id, input));
+}
+export async function setContractStatusAction(id: string, status: ContractStatus) {
+  return run("contracts.edit", (a) => setContractStatus(db, a, id, status));
+}
+export async function generateNextCycleAction(id: string) {
+  return run("contracts.edit", async (a) => ({ projectId: await generateNextCycle(db, a, id) }));
 }

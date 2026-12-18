@@ -20,7 +20,7 @@ import {
 import { STEP_STATUS_LABEL } from "@/lib/agency-labels";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
-import { centsToInput, formatBRL } from "@/lib/money";
+import { centsToInput, formatBRL, parseBRL } from "@/lib/money";
 import type { Punctuality } from "@/server/agency";
 import type { PaymentMethod, ProjectStatus, StepStatus } from "@/server/db/schema";
 import { Button } from "@/ui/button";
@@ -53,6 +53,8 @@ type ProjectView = {
   receivedCents: number;
   customerId: string;
   customerName: string;
+  /** Mês de um contrato recorrente: valor fixo do pacote e vencimento da mensalidade. */
+  contract: { id: string; baseCents: number; billingDueDate: string | null } | null;
 };
 type Opt = { id: string; name: string };
 
@@ -146,6 +148,11 @@ export function ProjectDetail({
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
             {late ? <Badge tone="danger">{late} etapa(s) atrasada(s)</Badge> : null}
+            {p.contract ? (
+              <Link href={`/app/contratos/${p.contract.id}`} className="text-sm font-medium text-accent hover:underline">
+                Mês de contrato · ver contrato
+              </Link>
+            ) : null}
           </div>
           <Progress done={done} total={allSteps.length} />
           {p.notes ? <p className="mt-3 whitespace-pre-line text-sm text-text-2">{p.notes}</p> : null}
@@ -172,9 +179,18 @@ export function ProjectDetail({
           </div>
         </Card>
         {seeMoney ? (
-          <Card className="lg:w-72">
+          <Card className="lg:w-80">
             <dl className="flex flex-col gap-2 text-[15px]">
               <Row label="Valor do projeto" value={formatBRL(p.priceCents)} strong />
+              {p.contract ? (
+                <>
+                  <Row label="Mensalidade do pacote" value={formatBRL(p.contract.baseCents)} />
+                  {p.priceCents > p.contract.baseCents ? (
+                    <Row label="Avulsos no mês" value={formatBRL(p.priceCents - p.contract.baseCents)} />
+                  ) : null}
+                  {p.contract.billingDueDate ? <Row label="Vencimento" value={formatDate(p.contract.billingDueDate)} /> : null}
+                </>
+              ) : null}
               <Row label="Recebido" value={formatBRL(p.receivedCents)} />
               <Row label="A receber" value={formatBRL(Math.max(0, p.priceCents - p.receivedCents))} />
               <Row label="Custo com profissionais" value={formatBRL(cost)} />
@@ -213,7 +229,9 @@ export function ProjectDetail({
                   </div>
                   <div className="flex items-center gap-3">
                     <DueBadge due={d.dueDate} state={d.state} />
-                    {seeMoney ? <span className="tabular text-sm font-medium">{formatBRL(d.priceCents)}</span> : null}
+                    {seeMoney ? (
+                      <span className="tabular text-sm font-medium">{p.contract && d.priceCents === 0 ? "No pacote" : formatBRL(d.priceCents)}</span>
+                    ) : null}
                     {editable ? (
                       <Button variant="ghost" size="sm" aria-label={`Editar ${d.title}`} onClick={() => setModal({ kind: "deliverable", deliverable: d })}>
                         <Pencil aria-hidden className="size-4" />
@@ -401,7 +419,7 @@ function Row({ label, value, strong }: { label: string; value: React.ReactNode; 
   return (
     <div className="flex items-baseline justify-between gap-4">
       <dt className="text-text-2">{label}</dt>
-      <dd className={cn("tabular", strong ? "text-lg font-semibold" : "font-medium")}>{value}</dd>
+      <dd className={cn("tabular whitespace-nowrap text-right", strong ? "text-lg font-semibold" : "font-medium")}>{value}</dd>
     </div>
   );
 }
@@ -757,7 +775,7 @@ function ItemsDialog({
   );
 }
 
-function ReceiveDialog({
+export function ReceiveDialog({
   projectId,
   suggested,
   onClose,
@@ -786,7 +804,7 @@ function ReceiveDialog({
             disabled={pending}
             onClick={() => {
               if (!method) return;
-              submit(() => receiveProjectPaymentAction(projectId, { amount, paymentMethod: method }), `Recebimento de R$ ${amount} registrado.`);
+              submit(() => receiveProjectPaymentAction(projectId, { amount, paymentMethod: method }), `Recebimento de ${formatBRL(parseBRL(amount) ?? 0)} registrado.`);
             }}
           >
             {pending ? "Registrando…" : "Registrar"}

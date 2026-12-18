@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderPlus, MessageCircle, Phone, Trash2 } from "lucide-react";
+import { FolderPlus, MessageCircle, Phone, Repeat, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
@@ -159,6 +159,10 @@ export function LeadDetail({
             <LinkButton href={`/app/projetos/novo?cliente=${lead.customerId}&lead=${lead.id}`}>
               <FolderPlus aria-hidden className="size-[18px]" />
               Criar projeto
+            </LinkButton>
+            <LinkButton href={`/app/contratos/novo?cliente=${lead.customerId}&lead=${lead.id}`} variant="secondary">
+              <Repeat aria-hidden className="size-[18px]" />
+              Criar contrato mensal
             </LinkButton>
             <LinkButton href={`/app/clientes/${lead.customerId}`} variant="secondary">
               Ficha do cliente

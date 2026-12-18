@@ -42,6 +42,13 @@ export default async function ProjectPage({ params }: PageProps<"/app/projetos/[
         receivedCents: data.project.receivedCents,
         customerId: data.project.customerId,
         customerName: data.customerName,
+        contract: data.project.contractId
+          ? {
+              id: data.project.contractId,
+              baseCents: data.project.baseCents,
+              billingDueDate: data.project.billingDueDate ? String(data.project.billingDueDate).slice(0, 10) : null,
+            }
+          : null,
       }}
       deliverables={data.deliverables.map((d) => ({
         id: d.id,

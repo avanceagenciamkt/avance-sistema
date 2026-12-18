@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { SEGMENT_INFO } from "@/lib/segments";
 import { deadlineMetrics, openSteps, punctuality } from "@/server/agency";
 import { requireStore } from "@/server/auth/session";
+import { syncContracts } from "@/server/contracts";
 import { db } from "@/server/db";
 import { listProfessionals } from "@/server/team";
 import { Badge, Card, EmptyState, PageHeader } from "@/ui/surface";
@@ -23,6 +24,7 @@ export default async function DeadlinesPage({ searchParams }: PageProps<"/app/pr
   const sp = await searchParams;
   const pro = typeof sp.pro === "string" ? sp.pro : "";
   const today = localDay();
+  await syncContracts(db, store.id, today);
   const [pros, rows, m] = await Promise.all([
     listProfessionals(db, store.id),
     openSteps(db, store.id, { professionalId: pro === "sem" ? null : pro || undefined }),

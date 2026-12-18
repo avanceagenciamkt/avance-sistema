@@ -72,9 +72,9 @@ export function Delta({
 
 export function StatTile({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-card">
+    <div className="min-w-0 rounded-lg border border-border bg-surface p-3.5 shadow-card sm:p-4">
       <p className="text-sm text-text-2">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tracking-tight">{value}</p>
+      <p className="tabular mt-1 whitespace-nowrap text-xl font-semibold tracking-tight sm:text-2xl">{value}</p>
       {hint ? <div className="mt-1 text-sm text-text-2">{hint}</div> : null}
     </div>
   );

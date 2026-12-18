@@ -17,6 +17,7 @@ export const PERMISSIONS = {
   "orders.edit": ["owner", "manager", "staff"],
   "projects.edit": ["owner", "manager", "staff"],
   "crm.edit": ["owner", "manager", "staff"],
+  "contracts.edit": ["owner", "manager"],
   "reports.view": ["owner", "manager"],
   "finance.view": ["owner"],
   "finance.edit": ["owner"],

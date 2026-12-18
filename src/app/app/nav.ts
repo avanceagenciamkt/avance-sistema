@@ -9,6 +9,7 @@ export type NavIcon =
   | "projetos"
   | "prazos"
   | "crm"
+  | "contratos"
   | "clientes"
   | "caixa"
   | "painel"
@@ -41,6 +42,7 @@ export function navItems(flow: Flow): NavItem[] {
       { href: "/app/prazos", label: "Prazos", icon: "prazos", permission: "projects.edit", group: "operacao", primary: true },
       { href: "/app/crm", label: "CRM", icon: "crm", permission: "crm.edit", group: "operacao", primary: true },
       { href: "/app/clientes", label: "Clientes", icon: "clientes", permission: "customers.view", group: "operacao" },
+      { href: "/app/contratos", label: "Contratos", icon: "contratos", permission: "reports.view", group: "gestao" },
       { href: "/app/painel", label: "Painel", icon: "painel", permission: "reports.view", group: "gestao" },
       { href: "/app/financas", label: "Finanças", icon: "financas", permission: "finance.view", group: "gestao" },
       { href: "/app/ajustes", label: "Ajustes", icon: "ajustes", permission: "settings.edit", group: "gestao" },

@@ -168,7 +168,7 @@ export function punctuality(dueDate: string, completedAt: Date | null, today: st
  * Projetos
  * ------------------------------------------------------------------------- */
 
-const itemSchema = z.union([
+export const itemSchema = z.union([
   z.object({
     kind: z.literal("service"),
     serviceId: z.string().min(1),
@@ -210,7 +210,7 @@ type NewDeliverable = {
   steps: Array<{ name: string; professionalId: string | null; payCents: number; days: number }>;
 };
 
-async function insertDeliverables(tx: Tx, storeId: string, projectId: string, start: string, list: NewDeliverable[], firstPosition: number) {
+export async function insertDeliverables(tx: Tx, storeId: string, projectId: string, start: string, list: NewDeliverable[], firstPosition: number) {
   for (const [i, d] of list.entries()) {
     const [row] = await tx
       .insert(deliverables)
@@ -234,7 +234,7 @@ async function insertDeliverables(tx: Tx, storeId: string, projectId: string, st
 }
 
 /** Monta as entregas dos itens: "Reel × 4" vira Reel 1 de 4 … 4 de 4, cada um com as etapas do serviço. */
-async function buildDeliverables(
+export async function buildDeliverables(
   tx: Tx,
   storeId: string,
   items: z.output<typeof itemSchema>[],
@@ -284,12 +284,16 @@ async function buildDeliverables(
   return out;
 }
 
-async function recalcProject(tx: Tx, projectId: string) {
+/** Preço do projeto = valor fixo do pacote (se for mês de contrato) + entregas não retiradas. */
+export async function recalcProject(tx: Tx, projectId: string) {
   const [sum] = await tx
     .select({ total: sql<number>`coalesce(sum(${deliverables.priceCents}), 0)::int` })
     .from(deliverables)
     .where(and(eq(deliverables.projectId, projectId), isNull(deliverables.canceledAt)));
-  await tx.update(projects).set({ priceCents: sum.total }).where(eq(projects.id, projectId));
+  await tx
+    .update(projects)
+    .set({ priceCents: sql`${projects.baseCents} + ${sum.total}` })
+    .where(eq(projects.id, projectId));
 }
 
 /** Marca a entrega como concluída quando todas as etapas terminam (e desfaz se alguma reabrir). */

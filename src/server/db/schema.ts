@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   date,
@@ -578,6 +579,13 @@ export const projects = pgTable(
     receivedCents: integer("received_cents").notNull().default(0),
     /** Lead do CRM que virou este projeto. */
     leadId: text("lead_id"),
+    /** Valor fixo do pacote (mês de contrato); o preço é este valor mais as entregas avulsas. */
+    baseCents: integer("base_cents").notNull().default(0),
+    /** Contrato recorrente que gerou este projeto, e o ciclo ("YYYY-MM" do início). */
+    contractId: text("contract_id").references((): AnyPgColumn => contracts.id, { onDelete: "set null" }),
+    period: text("period"),
+    /** Vencimento da mensalidade deste ciclo. */
+    billingDueDate: date("billing_due_date"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -586,6 +594,8 @@ export const projects = pgTable(
   (t) => [
     index("projects_store_status_idx").on(t.storeId, t.status, t.dueDate),
     index("projects_customer_idx").on(t.customerId),
+    uniqueIndex("projects_contract_period_uq").on(t.contractId, t.period),
+    index("projects_billing_idx").on(t.storeId, t.billingDueDate),
   ],
 );
 
@@ -717,6 +727,66 @@ export const leadEvents = pgTable(
   (t) => [index("lead_events_lead_idx").on(t.leadId, t.createdAt)],
 );
 
+/* ---------------------------------------------------------------------------
+ * Agência: contratos recorrentes (pacotes mensais)
+ * ------------------------------------------------------------------------- */
+
+export const CONTRACT_STATUSES = ["active", "paused", "canceled"] as const;
+export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
+
+export const contracts = pgTable(
+  "contracts",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "restrict" }),
+    title: text("title").notNull(),
+    status: text("status", { enum: CONTRACT_STATUSES }).notNull().default("active"),
+    monthlyCents: integer("monthly_cents").notNull(),
+    /** Dia do mês em que vence a mensalidade (1 a 28). */
+    billingDay: integer("billing_day").notNull(),
+    /** Início do primeiro ciclo; cada ciclo começa no mesmo dia dos meses seguintes. */
+    startDate: date("start_date").notNull(),
+    /** Último dia de contrato (fim da fidelidade), se houver. */
+    endDate: date("end_date"),
+    /** Próximo ciclo a gerar (0 = o primeiro). */
+    nextCycle: integer("next_cycle").notNull().default(0),
+    spread: boolean("spread").notNull().default(true),
+    notes: text("notes"),
+    leadId: text("lead_id"),
+    canceledAt: timestamp("canceled_at", { withTimezone: true }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("contracts_store_status_idx").on(t.storeId, t.status), index("contracts_customer_idx").on(t.customerId)],
+);
+
+/** O que entra no pacote todo mês: serviços com quantidade, ou itens livres (sem etapas). */
+export const contractItems = pgTable(
+  "contract_items",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    contractId: text("contract_id")
+      .notNull()
+      .references(() => contracts.id, { onDelete: "cascade" }),
+    serviceId: text("service_id").references(() => services.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    quantity: integer("quantity").notNull().default(1),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [index("contract_items_contract_idx").on(t.contractId, t.position)],
+);
+
+export type Contract = typeof contracts.$inferSelect;
+export type ContractItem = typeof contractItems.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type Deliverable = typeof deliverables.$inferSelect;
 export type DeliverableStep = typeof deliverableSteps.$inferSelect;
