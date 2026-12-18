@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PLAN_LABEL } from "@/lib/billing";
 import { formatDate } from "@/lib/dates";
 import { centsToInput } from "@/lib/money";
 import { SEGMENT_INFO } from "@/lib/segments";
@@ -15,6 +16,7 @@ import { listServiceSteps } from "@/server/agency";
 import { ServiceStepsEditor } from "./service-steps";
 import { TeamAccess } from "./team-access";
 import { listMembers } from "@/server/members";
+import { storeSubscription } from "@/server/platform";
 import { roleDescription, roleLabel } from "@/server/auth/permissions";
 import { ROLES } from "@/server/db/schema";
 
@@ -31,6 +33,7 @@ export default async function SettingsPage() {
   const agenda = flow === "agenda";
   const agency = flow === "projetos";
   const booking = agency ? null : await getBookingConfig(db, store);
+  const subscription = await storeSubscription(db, store.id);
   const templates = agency ? await listServiceSteps(db, store.id) : [];
 
   return (
@@ -44,6 +47,21 @@ export default async function SettingsPage() {
           />
           <AppearanceForm storeName={store.name} accentColor={store.accentColor} logo={store.logo} />
         </Card>
+        {subscription ? (
+          <Card>
+            <CardHeader
+              title="Mensalidade do sistema"
+              description={
+                subscription.dueOn
+                  ? `${PLAN_LABEL[subscription.plan]}, ${subscription.plan === "trial" ? "até" : "com vencimento em"} ${formatDate(subscription.dueOn)}.`
+                  : "Sua loja usa o sistema sem mensalidade."
+              }
+            />
+            <LinkButton href="/app/assinatura" variant="secondary">
+              Ver mensalidade
+            </LinkButton>
+          </Card>
+        ) : null}
         {booking ? (
           <Card>
             <CardHeader

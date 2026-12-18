@@ -13,6 +13,7 @@ import {
   Receipt,
   Settings2,
   ShoppingBag,
+  Store,
   Users,
   Wallet,
   type LucideIcon,
@@ -36,6 +37,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   painel: BarChart3,
   financas: Landmark,
   ajustes: Settings2,
+  lojas: Store,
   mais: Ellipsis,
 };
 

@@ -12,6 +12,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { PLANS } from "../../lib/billing";
 import type { WeekHours } from "@/lib/booking";
 
 const id = () =>
@@ -946,6 +947,57 @@ export type Store = typeof stores.$inferSelect;
 export type Customer = typeof customers.$inferSelect;
 export type Service = typeof services.$inferSelect;
 export type Sale = typeof sales.$inferSelect;
+
+/* ---------------------------------------------------------------------------
+ * Mensalidade do próprio sistema: o que cada loja paga para a AVANCE
+ * ------------------------------------------------------------------------- */
+
+/** Plano da loja. Sem linha aqui: a AVANCE ainda não definiu, e a loja funciona normalmente. */
+export const storeBilling = pgTable("store_billing", {
+  storeId: text("store_id")
+    .primaryKey()
+    .references(() => stores.id, { onDelete: "cascade" }),
+  plan: text("plan", { enum: PLANS }).notNull(),
+  priceCents: integer("price_cents").notNull().default(0),
+  /** Próximo vencimento, ou último dia do teste. */
+  dueOn: date("due_on", { mode: "string" }),
+  /** Dia combinado do vencimento (31 vence no último dia dos meses curtos). */
+  dueDay: integer("due_day"),
+  contactPhone: text("contact_phone"),
+  note: text("note"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Mensalidades recebidas. Desfazer marca `voidedAt`; nada é apagado. */
+export const storePayments = pgTable(
+  "store_payments",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    amountCents: integer("amount_cents").notNull(),
+    months: integer("months").notNull().default(1),
+    paidOn: date("paid_on", { mode: "string" }).notNull(),
+    method: text("method", { enum: PAYMENT_METHODS }).notNull(),
+    dueBefore: date("due_before", { mode: "string" }).notNull(),
+    dueAfter: date("due_after", { mode: "string" }).notNull(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("store_payments_store_idx").on(t.storeId, t.createdAt)],
+);
+
+/** Uma linha só ("avance"): para onde as lojas pagam e com quem falam. */
+export const platformSettings = pgTable("platform_settings", {
+  id: text("id").primaryKey(),
+  pixKey: text("pix_key"),
+  pixName: text("pix_name"),
+  whatsapp: text("whatsapp"),
+  updatedAt: updatedAt(),
+});
 
 /* ---------------------------------------------------------------------------
  * Auditoria: quem fez o quê, quando

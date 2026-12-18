@@ -4,10 +4,11 @@ import Link from "next/link";
 import { signOutAction } from "@/app/actions/auth";
 import { SEGMENT_INFO } from "@/lib/segments";
 import { can, roleLabel } from "@/server/auth/permissions";
+import { getPlatformAdmin } from "@/server/auth/platform";
 import { listUserStores, requireStore } from "@/server/auth/session";
 import { canCreateSegment } from "@/server/stores";
 import { Card, PageHeader } from "@/ui/surface";
-import { navItems } from "../nav";
+import { navItems, STORES_ITEM } from "../nav";
 import { StoreSwitcher } from "../store-switcher";
 
 export const metadata: Metadata = { title: "Mais" };
@@ -17,6 +18,8 @@ export default async function MorePage() {
   const items = navItems(SEGMENT_INFO[store.segment].flow).filter(
     (i) => !i.primary && (!i.permission || can(role, i.permission)),
   );
+  const platform = store.segment === "agencia" ? await getPlatformAdmin() : null;
+  if (platform?.storeId === store.id) items.push(STORES_ITEM);
   const myStores = await listUserStores(user.id);
   const canCreate = canCreateSegment(user.email, "agencia");
 

@@ -15,6 +15,7 @@ export type NavIcon =
   | "painel"
   | "financas"
   | "ajustes"
+  | "lojas"
   | "mais";
 
 export type NavItem = {
@@ -32,6 +33,9 @@ export const NAV_GROUPS: Record<NavItem["group"], string> = {
   operacao: "Operação",
   gestao: "Gestão",
 };
+
+/** Só para quem administra o sistema, dentro da loja da AVANCE. */
+export const STORES_ITEM: NavItem = { href: "/app/lojas", label: "Lojas", icon: "lojas", group: "gestao" };
 
 export function navItems(flow: Flow): NavItem[] {
   if (flow === "projetos") {

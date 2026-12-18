@@ -106,6 +106,13 @@
       "when": 1797632184008,
       "tag": "0014_fotos_e_avisos",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797633403101,
+      "tag": "0015_mensalidades",
+      "breakpoints": true
     }
   ]
 }

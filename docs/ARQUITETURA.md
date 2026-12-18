@@ -64,6 +64,9 @@ Referências:
   mais vendidos, por profissional). No mês corrente compara com o mesmo trecho do mês anterior. Lista quem
   tem brinde liberado, quem sumiu há mais de 45 dias e os aniversariantes; o atalho do WhatsApp só aparece
   para quem aceitou receber mensagens.
+- `store_billing` + `store_payments` — mensalidade do próprio sistema. Registrar um pagamento anda o vencimento e
+  reativa a loja suspensa que ficou em dia. A suspensão é sempre manual. Administra quem é sócio da primeira agência
+  criada (a loja da AVANCE) **e** está em `AGENCIA_EMAILS`; se trocar o e-mail de login, atualize a variável também.
 - `audit_log` — quem, o quê, quando, valores antes e depois.
 
 Importação do protótipo (`src/server/import.ts`, tela em Ajustes > Importar backup): lê o `.json` exportado pelo

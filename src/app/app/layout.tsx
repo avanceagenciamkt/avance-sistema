@@ -6,6 +6,7 @@ import { signOutAction } from "@/app/actions/auth";
 import { accentVars } from "@/lib/color";
 import { SEGMENT_INFO } from "@/lib/segments";
 import { can, roleLabel } from "@/server/auth/permissions";
+import { getPlatformAdmin } from "@/server/auth/platform";
 import { listUserStores, requireStore } from "@/server/auth/session";
 import { pushKeys } from "@/server/push";
 import { canCreateSegment } from "@/server/stores";
@@ -13,7 +14,8 @@ import { AlertsProvider } from "./alerts";
 import { StoreSwitcher } from "./store-switcher";
 import { AvanceSignature } from "@/ui/brand";
 import { StoreBadge } from "@/ui/store-badge";
-import { navItems } from "./nav";
+import { BillingNotice } from "./billing-notice";
+import { navItems, STORES_ITEM } from "./nav";
 import { BottomNav, SideNav } from "./nav-links";
 
 /** Só o sistema (e não as páginas dos clientes) pode ser instalado como aplicativo. */
@@ -32,6 +34,8 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
   const myStores = await listUserStores(user.id);
   const canCreate = canCreateSegment(user.email, "agencia");
   const items = navItems(SEGMENT_INFO[store.segment].flow).filter((i) => !i.permission || can(role, i.permission));
+  const platform = store.segment === "agencia" ? await getPlatformAdmin() : null;
+  if (platform?.storeId === store.id) items.push(STORES_ITEM);
 
   return (
     <AlertsProvider publicKey={pushKeys().publicKey}>
@@ -77,7 +81,10 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
         </header>
 
         <main className="px-4 pb-28 pt-6 sm:px-6 md:ml-60 md:pb-10 md:pt-8 lg:px-10 lg:pt-10">
-          <div className="mx-auto w-full max-w-5xl">{children}</div>
+          <div className="mx-auto w-full max-w-5xl">
+            {role === "owner" ? <BillingNotice storeId={store.id} /> : null}
+            {children}
+          </div>
           <footer className="mx-auto mt-12 flex w-full max-w-5xl justify-center border-t border-border pt-6">
             <AvanceSignature />
           </footer>
