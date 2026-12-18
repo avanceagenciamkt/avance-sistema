@@ -19,10 +19,12 @@ export const metadata: Metadata = { title: "Prazos" };
 
 /** Fila de trabalho da agência: o que está atrasado, o que vence hoje e o que vem na semana. */
 export default async function DeadlinesPage({ searchParams }: PageProps<"/app/prazos">) {
-  const { store } = await requireStore("projects.edit");
+  const { store, role, professionalId: mine } = await requireStore("projects.edit");
   if (SEGMENT_INFO[store.segment].flow !== "projetos") redirect("/app");
   const sp = await searchParams;
-  const pro = typeof sp.pro === "string" ? sp.pro : "";
+  // Quem da equipe está ligado a um profissional abre direto nas próprias tarefas.
+  const raw = typeof sp.pro === "string" ? sp.pro : undefined;
+  const pro = raw === undefined ? (mine && role === "staff" ? mine : "") : raw === "todos" ? "" : raw;
   const today = localDay();
   await syncContracts(db, store.id, today);
   const [pros, rows, m] = await Promise.all([
@@ -37,7 +39,12 @@ export default async function DeadlinesPage({ searchParams }: PageProps<"/app/pr
     { key: "week", title: "Próximos 7 dias", rows: rows.filter((r) => r.step.dueDate > today && r.step.dueDate <= week) },
     { key: "later", title: "Depois", rows: rows.filter((r) => r.step.dueDate > week) },
   ];
-  const filters = [{ id: "", name: "Todos" }, ...pros.map((p) => ({ id: p.id, name: p.name })), { id: "sem", name: "Sem responsável" }];
+  const filters = [
+    ...(mine ? [{ id: mine, name: "Minhas tarefas" }] : []),
+    { id: "", name: "Todos" },
+    ...pros.filter((p) => p.id !== mine).map((p) => ({ id: p.id, name: p.name })),
+    { id: "sem", name: "Sem responsável" },
+  ];
 
   return (
     <>
@@ -60,7 +67,7 @@ export default async function DeadlinesPage({ searchParams }: PageProps<"/app/pr
           return (
             <Link
               key={f.id || "todos"}
-              href={f.id ? `/app/prazos?pro=${f.id}` : "/app/prazos"}
+              href={`/app/prazos?pro=${f.id || "todos"}`}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "rounded-full px-3.5 py-1.5 text-sm font-medium",

@@ -36,3 +36,30 @@ export const ROLE_LABEL: Record<Role, string> = {
   manager: "Gerente",
   staff: "Atendente",
 };
+
+/** Na agência os papéis têm nomes do dia a dia de uma agência. */
+const AGENCY_ROLE_LABEL: Record<Role, string> = {
+  owner: "Sócio",
+  manager: "Gerente",
+  staff: "Equipe",
+};
+
+export function roleLabel(role: Role, agency: boolean): string {
+  return (agency ? AGENCY_ROLE_LABEL : ROLE_LABEL)[role];
+}
+
+/** O que cada papel enxerga, para explicar na hora de convidar. */
+export function roleDescription(role: Role, agency: boolean): string {
+  if (agency) {
+    return {
+      owner: "Tudo, inclusive Finanças, Ajustes e equipe.",
+      manager: "Produção, CRM, contratos, cobranças e valores. Sem Finanças e Ajustes.",
+      staff: "Projetos, Prazos, CRM e Clientes, sem valores nem telefones.",
+    }[role];
+  }
+  return {
+    owner: "Tudo, inclusive Finanças, Ajustes e equipe.",
+    manager: "Atendimento, caixa, clientes e Painel. Sem Finanças e Ajustes.",
+    staff: "Balcão, agenda ou pedidos, caixa e clientes, sem telefones nem relatórios.",
+  }[role];
+}

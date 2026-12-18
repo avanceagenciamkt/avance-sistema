@@ -134,6 +134,8 @@ export const memberships = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     role: text("role", { enum: ROLES }).notNull(),
+    /** Cadastro de profissional desta pessoa na loja (para "minhas tarefas"). */
+    professionalId: text("professional_id").references((): AnyPgColumn => professionals.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -785,6 +787,39 @@ export const contractItems = pgTable(
   (t) => [index("contract_items_contract_idx").on(t.contractId, t.position)],
 );
 
+/* ---------------------------------------------------------------------------
+ * Acessos: convites para a equipe e links de nova senha (sem envio de e-mail)
+ * ------------------------------------------------------------------------- */
+
+export const ACCESS_LINK_KINDS = ["invite", "reset"] as const;
+export type AccessLinkKind = (typeof ACCESS_LINK_KINDS)[number];
+
+export const accessLinks = pgTable(
+  "access_links",
+  {
+    id: id(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ACCESS_LINK_KINDS }).notNull(),
+    /** SHA-256 do código do link; o código em si nunca é guardado. */
+    tokenHash: text("token_hash").notNull(),
+    /** Convite: papel e profissional que a pessoa recebe ao entrar. */
+    role: text("role", { enum: ROLES }),
+    professionalId: text("professional_id").references(() => professionals.id, { onDelete: "set null" }),
+    /** Nova senha: de quem é a conta. */
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    label: text("label"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    usedBy: text("used_by").references(() => user.id, { onDelete: "set null" }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("access_links_token_uq").on(t.tokenHash), index("access_links_store_idx").on(t.storeId, t.kind)],
+);
+
+export type AccessLink = typeof accessLinks.$inferSelect;
 export type Contract = typeof contracts.$inferSelect;
 export type ContractItem = typeof contractItems.$inferSelect;
 export type Project = typeof projects.$inferSelect;

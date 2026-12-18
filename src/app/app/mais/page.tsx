@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { signOutAction } from "@/app/actions/auth";
 import { SEGMENT_INFO } from "@/lib/segments";
-import { can, ROLE_LABEL } from "@/server/auth/permissions";
+import { can, roleLabel } from "@/server/auth/permissions";
 import { listUserStores, requireStore } from "@/server/auth/session";
 import { canCreateSegment } from "@/server/stores";
 import { Card, PageHeader } from "@/ui/surface";
@@ -45,9 +45,18 @@ export default async function MorePage() {
       <Card>
         <p className="font-medium">{user.name}</p>
         <p className="text-sm text-text-2">
-          {user.email} · {ROLE_LABEL[role]} em {store.name}
+          {user.email} · {roleLabel(role, SEGMENT_INFO[store.segment].flow === "projetos")} em {store.name}
         </p>
-        <form action={signOutAction} className="mt-4">
+        <Link
+          href="/app/conta"
+          className="mt-4 flex min-h-11 items-center justify-between gap-2 rounded-md py-2 text-[15px] border border-border-strong px-4 font-medium hover:bg-surface-2"
+        >
+          <span>
+            Minha conta <span className="font-normal text-text-2">· nome, e-mail, senha</span>
+          </span>
+          <ChevronRight aria-hidden className="size-5 text-text-3" />
+        </Link>
+        <form action={signOutAction} className="mt-3">
           <button
             type="submit"
             className="inline-flex h-11 items-center gap-2 rounded-md border border-border-strong px-4 font-medium hover:bg-surface-2"

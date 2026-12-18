@@ -19,7 +19,7 @@ import { StatTile } from "./report-ui";
 
 /** Início da agência: a fila do dia, os retornos do CRM e os números do mês. */
 export async function AgencyHome({ ctx }: { ctx: StoreContext }) {
-  const { user, store, role } = ctx;
+  const { user, store, role, professionalId } = ctx;
   const today = localDay();
   const month = localMonth();
   const seeTotals = can(role, "reports.view");
@@ -29,7 +29,8 @@ export async function AgencyHome({ ctx }: { ctx: StoreContext }) {
   await syncContracts(db, store.id, today);
   const [m, queue, crm, calls, d, fin, bill] = await Promise.all([
     deadlineMetrics(db, store.id, month, today),
-    openSteps(db, store.id, { until: today }),
+    // Equipe ligada a um profissional vê a própria fila; quem gerencia vê a de todos.
+    openSteps(db, store.id, { until: today, professionalId: professionalId && role === "staff" ? professionalId : undefined }),
     crmMetrics(db, store.id, today),
     followUps(db, store.id, today),
     seeTotals ? dashboard(db, store.id, month, { loyaltyTotal: store.loyaltyTotal }) : null,
@@ -38,6 +39,9 @@ export async function AgencyHome({ ctx }: { ctx: StoreContext }) {
   ]);
   const lateCharges = bill ? bill.charges.filter((c) => c.status === "late") : [];
   const ready = queue.filter((q) => !q.blocked);
+  const personal = Boolean(professionalId && role === "staff");
+  // Na visão pessoal, o aviso conta só as etapas atrasadas da própria pessoa.
+  const lateSteps = personal ? queue.filter((q) => q.step.dueDate < today).length : m.lateSteps;
 
   const date = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" }).format(new Date());
   const shortcuts: Array<{ href: string; label: string; icon: LucideIcon; show: boolean }> = [
@@ -71,10 +75,11 @@ export async function AgencyHome({ ctx }: { ctx: StoreContext }) {
       </nav>
 
       <Section title="Hoje">
-        {m.lateSteps ? (
+        {lateSteps ? (
           <div className="mb-4">
             <Alert tone="danger">
-              {m.lateSteps === 1 ? "1 etapa atrasada" : `${m.lateSteps} etapas atrasadas`}.{" "}
+              {personal ? "Você tem " : ""}
+              {lateSteps === 1 ? "1 etapa atrasada" : `${lateSteps} etapas atrasadas`}.{" "}
               <Link href="/app/prazos" className="font-medium underline underline-offset-2">
                 Ver na fila de prazos
               </Link>
@@ -94,7 +99,7 @@ export async function AgencyHome({ ctx }: { ctx: StoreContext }) {
         ) : null}
         <div className="grid gap-4 lg:grid-cols-2">
           <Card flush>
-            <ListHeader title="Fila de hoje" href="/app/prazos" link="Todos os prazos" />
+            <ListHeader title={personal ? "Minha fila de hoje" : "Fila de hoje"} href="/app/prazos" link="Todos os prazos" />
             {ready.length ? (
               <ul className="divide-y divide-border">
                 {ready.slice(0, 6).map((q) => (

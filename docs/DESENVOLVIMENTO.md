@@ -25,6 +25,11 @@ Terceira conta, criada para testar a importação do app antigo (Ajustes > Dados
 - Senha: `senha-de-teste-123`
 - Loja: Barbearia Importada (dono), já com um backup de exemplo importado
 
+Quarta conta, criada pelo convite da equipe (papel Equipe na AVANCE Agência, ligada ao profissional Léo Editor):
+
+- E-mail: `equipe@teste.local`
+- Senha: `senha-de-teste-123`
+
 Para começar do zero, apague a pasta `.data` e rode `npm run db:migrate` de novo.
 
 Para colocar o sistema no ar, siga [PUBLICACAO.md](PUBLICACAO.md).

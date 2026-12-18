@@ -78,6 +78,13 @@
       "when": 1797568639653,
       "tag": "0010_contratos",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797570239316,
+      "tag": "0011_equipe",
+      "breakpoints": true
     }
   ]
 }

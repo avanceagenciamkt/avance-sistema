@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatDate } from "@/lib/dates";
 import { centsToInput } from "@/lib/money";
 import { SEGMENT_INFO } from "@/lib/segments";
 import { requireStore } from "@/server/auth/session";
@@ -11,14 +12,19 @@ import { LoyaltyForm, ProfessionalRow, ServiceRow } from "./forms";
 import { listProfessionals } from "@/server/team";
 import { listServiceSteps } from "@/server/agency";
 import { ServiceStepsEditor } from "./service-steps";
+import { TeamAccess } from "./team-access";
+import { listMembers } from "@/server/members";
+import { roleDescription, roleLabel } from "@/server/auth/permissions";
+import { ROLES } from "@/server/db/schema";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
 export default async function SettingsPage() {
-  const { store } = await requireStore("settings.edit");
-  const [services, team] = await Promise.all([
+  const { store, user } = await requireStore("settings.edit");
+  const [services, team, access] = await Promise.all([
     listServices(db, store.id, { includeInactive: true }),
     listProfessionals(db, store.id, { includeInactive: true }),
+    listMembers(db, store.id),
   ]);
   const flow = SEGMENT_INFO[store.segment].flow;
   const agenda = flow === "agenda";
@@ -35,6 +41,26 @@ export default async function SettingsPage() {
             description="A cor dos botões e destaques e a logo que aparece no menu. O resto do sistema não muda."
           />
           <AppearanceForm storeName={store.name} accentColor={store.accentColor} logo={store.logo} />
+        </Card>
+        <Card>
+          <CardHeader
+            title="Equipe e acessos"
+            description="Quem entra no sistema, cada um no próprio aparelho. Convide pelo link (vale 7 dias, uma pessoa só) e escolha o que cada um vê."
+          />
+          <TeamAccess
+            storeName={store.name}
+            members={access.members.map((m) => ({
+              id: m.id,
+              name: m.name,
+              email: m.email,
+              role: m.role,
+              professionalId: m.professionalId,
+              isMe: m.userId === user.id,
+            }))}
+            invites={access.invites.map((i) => ({ id: i.id, label: i.label, role: i.role ?? "staff", expiresAt: formatDate(i.expiresAt) }))}
+            professionals={team.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }))}
+            roles={Object.fromEntries(ROLES.map((r) => [r, { label: roleLabel(r, agency), description: roleDescription(r, agency) }])) as Record<(typeof ROLES)[number], { label: string; description: string }>}
+          />
         </Card>
         {agency ? null : (
         <Card>

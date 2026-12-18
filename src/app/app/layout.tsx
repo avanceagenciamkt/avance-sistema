@@ -1,9 +1,10 @@
 import { LogOut } from "lucide-react";
+import Link from "next/link";
 import type { CSSProperties } from "react";
 import { signOutAction } from "@/app/actions/auth";
 import { accentVars } from "@/lib/color";
 import { SEGMENT_INFO } from "@/lib/segments";
-import { can, ROLE_LABEL } from "@/server/auth/permissions";
+import { can, roleLabel } from "@/server/auth/permissions";
 import { listUserStores, requireStore } from "@/server/auth/session";
 import { canCreateSegment } from "@/server/stores";
 import { StoreSwitcher } from "./store-switcher";
@@ -40,10 +41,10 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
           <SideNav items={items} />
         </nav>
         <div className="border-t border-border p-3">
-          <div className="px-3 pb-2">
+          <Link href="/app/conta" className="block rounded-md px-3 py-1.5 hover:bg-surface-2" title="Minha conta">
             <p className="truncate text-sm font-medium text-text">{user.name}</p>
-            <p className="text-sm text-text-2">{ROLE_LABEL[role]}</p>
-          </div>
+            <p className="text-sm text-text-2">{roleLabel(role, SEGMENT_INFO[store.segment].flow === "projetos")} · Minha conta</p>
+          </Link>
           <form action={signOutAction}>
             <button
               type="submit"

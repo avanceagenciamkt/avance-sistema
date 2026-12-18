@@ -29,6 +29,8 @@ export type StoreContext = {
   user: CurrentUser;
   store: typeof stores.$inferSelect;
   role: Role;
+  /** Cadastro de profissional ligado a esta pessoa na loja (para "minhas tarefas"). */
+  professionalId: string | null;
 };
 
 /**
@@ -41,7 +43,7 @@ export const getStoreContext = cache(async (): Promise<StoreContext | null> => {
 
   const wanted = (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
   const rows = await db
-    .select({ store: stores, role: memberships.role })
+    .select({ store: stores, role: memberships.role, professionalId: memberships.professionalId })
     .from(memberships)
     .innerJoin(stores, eq(stores.id, memberships.storeId))
     .where(
@@ -56,7 +58,7 @@ export const getStoreContext = cache(async (): Promise<StoreContext | null> => {
   if (!row && wanted) {
     // Cookie aponta para uma loja que não é dele (ou foi removida): cai na primeira loja.
     [row] = await db
-      .select({ store: stores, role: memberships.role })
+      .select({ store: stores, role: memberships.role, professionalId: memberships.professionalId })
       .from(memberships)
       .innerJoin(stores, eq(stores.id, memberships.storeId))
       .where(eq(memberships.userId, user.id))
@@ -64,7 +66,7 @@ export const getStoreContext = cache(async (): Promise<StoreContext | null> => {
       .limit(1);
   }
   if (!row) return null;
-  return { user, store: row.store, role: row.role };
+  return { user, store: row.store, role: row.role, professionalId: row.professionalId };
 });
 
 export async function requireStore(permission?: Permission): Promise<StoreContext> {

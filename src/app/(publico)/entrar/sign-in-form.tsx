@@ -7,7 +7,7 @@ import { Button } from "@/ui/button";
 import { TextField } from "@/ui/field";
 import { Alert } from "@/ui/surface";
 
-export function SignInForm() {
+export function SignInForm({ back }: { back?: string }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -26,7 +26,7 @@ export function SignInForm() {
       setPending(false);
       return;
     }
-    router.replace("/app");
+    router.replace(back ?? "/app");
     router.refresh();
   }
 
